@@ -14,6 +14,7 @@ from collections import deque
 from dataclasses import dataclass
 import logging
 import os
+import threading
 
 os.environ["PA_ALSA_PLUGHW"] = "1"
 
@@ -27,6 +28,7 @@ import sounddevice as sd
 from sounddevice import InputStream
 from tokenizers import Tokenizer
 
+from app_utils.audio_devices import AudioInputError, resolve_input_device
 from app_utils.cli import suppress_native_stderr, suppress_native_stderr_at_exit
 from app_utils.paths import MODELS_DIR
 from app_utils.torq_examples.utils.download import download_from_hf
@@ -38,6 +40,7 @@ logger = logging.getLogger(__name__)
 SAMPLING_RATE = 16_000
 CHUNK_SIZE = 512
 MAX_AUDIO_QUEUE_CHUNKS = 128
+AUDIO_STARTUP_TIMEOUT_S = 3.0
 
 
 @dataclass(frozen=True)
@@ -79,8 +82,11 @@ class SoundDeviceAudioSource:
         chunk_size: int = CHUNK_SIZE,
         max_queue_chunks: int = MAX_AUDIO_QUEUE_CHUNKS,
         suppress_native_logs: bool = True,
+        startup_timeout_s: float = AUDIO_STARTUP_TIMEOUT_S,
     ):
         self.device = device
+        self.startup_timeout_s = startup_timeout_s
+        self._first_chunk = threading.Event()
         self.sample_rate = sample_rate
         self.chunk_size = chunk_size
         self.suppress_native_logs = suppress_native_logs
@@ -95,21 +101,37 @@ class SoundDeviceAudioSource:
     def start(self):
         if self._stream is not None:
             return
+        device = resolve_input_device(self.device)
+        if self.device is None and device is not None:
+            logger.info("Using audio input device %s", device)
+        self._first_chunk.clear()
         self._stderr_context = suppress_native_stderr(self.suppress_native_logs)
         self._stderr_context.__enter__()
         try:
             self._stream = InputStream(
                 samplerate=self.sample_rate,
                 channels=1,
-                device=self.device,
+                device=device,
                 blocksize=self.chunk_size,
                 dtype=np.float32,
                 callback=self._on_audio,
             )
             self._stream.start()
+            # Some inputs open fine but never deliver audio (for example an
+            # unconnected I2S device behind the ALSA default). Fail instead of
+            # waiting forever.
+            if not self._first_chunk.wait(self.startup_timeout_s):
+                raise AudioInputError(
+                    f"Audio input device {device if device is not None else 'default'!r} "
+                    f"produced no audio within {self.startup_timeout_s:.0f}s. "
+                    "Select a working microphone explicitly (for example with "
+                    "--audio-device). Available devices:\n"
+                    f"{query_input_devices()}"
+                )
         except Exception:
             if self._stream is not None:
                 try:
+                    self._stream.abort()
                     self._stream.close()
                 except Exception:
                     logger.debug("Failed to close audio stream after start failure", exc_info=True)
@@ -147,6 +169,7 @@ class SoundDeviceAudioSource:
 
     def _on_audio(self, data, frames, callback_time, status):
         del frames, callback_time
+        self._first_chunk.set()
         if self._queue.full():
             try:
                 self._queue.get_nowait()

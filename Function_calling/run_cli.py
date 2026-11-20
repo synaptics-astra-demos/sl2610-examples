@@ -273,10 +273,11 @@ def main() -> None:
              "as if typed.",
     )
     p.add_argument(
-        "--mic",
+        "--mic", "--audio-device",
+        dest="mic",
         help="Sounddevice selector for the input device. Accepts a numeric "
-             "index (e.g. --mic 0) or a name substring (e.g. --mic hw:0,0). "
-             "Defaults to the system default input.",
+             "index (e.g. --mic 0) or a name substring (e.g. --mic USB). "
+             "Default: a USB microphone, then the PDM microphones."
     )
     p.add_argument(
         "--moonshine-dir",

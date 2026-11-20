@@ -90,9 +90,11 @@ def main() -> int:
              "'moonshine' uses the Torq-accelerated Moonshine ASR.",
     )
     p.add_argument(
-        "--mic",
+        "--mic", "--audio-device",
+        dest="mic",
         help="Sounddevice selector (numeric index or name substring) for "
-             "the input device. Defaults to the system default input.",
+             "the input device. Default: a USB microphone, then the PDM "
+             "microphones.",
     )
     p.add_argument(
         "--moonshine-dir",

@@ -55,7 +55,7 @@ A fine-tuned **FunctionGemma 270M** turns natural-language commands into compact
 
 **Optional**
 - To enable light patterns during operation - **Adafruit Mini Sparkle Motion (6314)** running WLED firmware over USB-CDC and **Adafruit 48-pixel WS2812B ring (2539)** wired to the Sparkle Motion. Enable with `--wled-port /dev/ttyACM0`.
-- A microphone for voice input — either the HAT's PDM mic (`alsasrc hw:0,0`) or any USB mic
+- A microphone for voice input — either the PDM mic (on the Sensor HAT or on-board) or any USB mic
 
 
 ---
@@ -243,8 +243,8 @@ python3 run_gui.py --voice stub
 # Real Moonshine ASR on Torq
 python3 run_gui.py --voice moonshine
 
-# Pin to the HAT PDM mic explicitly
-python3 run_gui.py --voice moonshine --mic 0
+# Choose a specific microphone (device index or name substring)
+python3 run_gui.py --voice moonshine --mic USB
 ```
 
 `requirements.txt` installs the voice Python dependencies (`sounddevice`, `silero-vad-notorch`, `tokenizers`, `huggingface_hub`, and `torq_runtime`). Silero VAD pulls ONNX Runtime for its backend. `setup_demo.py` downloads the Moonshine artifacts managed by `torq-examples` (encoder + decoder VMFBs, decoder token embeddings, and tokenizer) from `Synaptics/moonshine-tiny-bf16-torq` on HuggingFace. Install `libportaudio.so.2` with `../setup/install_portaudio.sh`; the OOBE image doesn't ship it.
@@ -293,7 +293,7 @@ By default the unit runs `run_gui.py --fullscreen`. To pass extra flags at insta
 
 ```bash
 bash scripts/install-service.sh --wled-port /dev/ttyACM0
-bash scripts/install-service.sh --voice stub --mic 0
+bash scripts/install-service.sh --voice stub
 ```
 
 Other flags:
@@ -330,7 +330,7 @@ Every runtime knob is a CLI flag — no env vars to remember, no config files to
 | `--model PATH` | `../models/functiongemma-physical-ai-v10-Q5_K_M.gguf` | both | GGUF path |
 | `--prompt TEXT` | — | `run_cli.py` | One-shot prompt, then exit |
 | `--voice MODE` | `off` | both | `off` / `stub` / `moonshine` |
-| `--mic INDEX_OR_NAME` | system default | both | Sounddevice device index or substring (e.g. `0`, `hw:0,0`, `USB`) |
+| `--mic INDEX_OR_NAME` (alias `--audio-device`) | USB mic, then PDM mic | both | Sounddevice device index or substring (e.g. `0`, `hw:0,2`, `USB`) |
 | `--moonshine-dir PATH` | `../models/Synaptics/moonshine-tiny-bf16-torq/` | both | Where Moonshine VMFB + tokenizer live |
 | `--wled-port PATH` | auto-detect `/dev/ttyACM*` | both | Pin a specific Mini Sparkle Motion serial device. Omit to use the first `/dev/ttyACM*` found. |
 | `--no-wled` | off | both | Disable WLED entirely, even if a serial device is present |
@@ -590,10 +590,10 @@ List available devices:
 python3 -c "import sounddevice as sd; print(sd.query_devices())"
 ```
 
-The HAT PDM mic enumerates as device 0 (`klamath-asoc, hw:0,0`). Plugging in a USB mic typically bumps it to position 1+ and steals the system default. Pin explicitly:
+The PDM mic enumerates as `klamath-asoc` on `hw:0,2` (Coralboard with the Sensor HAT) or `hw:0,3` (SL2619 RDK); the other `klamath-asoc` inputs are I2S with nothing attached and give no audio. By default the app uses a USB mic if one is connected, otherwise the PDM mic, so you normally don't need `--mic`. To pin a specific device:
 
 ```bash
-python3 run_gui.py --voice moonshine --mic 0           # HAT PDM
+python3 run_gui.py --voice moonshine --mic hw:0,2       # PDM mic (hw:0,3 on the SL2619 RDK)
 python3 run_gui.py --voice moonshine --mic USB         # USB mic by substring
 ```
 </details>

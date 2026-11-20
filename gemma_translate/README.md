@@ -81,16 +81,26 @@ No display — use the command line version with voice input:
 python run_cli.py
 ```
 
-It will ask you to select your microphone:
+The app picks the microphone automatically: a USB microphone if one is
+connected, otherwise the PDM microphones. If neither is present, it prints
+a warning and uses the system default input.
 
+To use a specific microphone, pass its sounddevice index or a name (substring):
+
+```bash
+python run_cli.py --audio-device 2
+python run_cli.py --audio-device "USB"
 ```
-List of Audio input devices:
-  0 HyperX SoloCast: USB Audio (hw:0,0), ALSA (2 in, 0 out)
-  1 sysdefault, ALSA (128 in, 0 out)
-  2 spdif, ALSA (2 in, 0 out)
-> 3 default, ALSA (128 in, 0 out)
-Enter input device to listen on:
+
+List the available input devices with:
+
+```bash
+python -c "import sounddevice as sd; print(sd.query_devices())"
 ```
+
+On these boards, the I2S inputs (for example `hw:0,0` and `hw:0,1`) have nothing attached,
+and the ALSA `default` entry can resolve to one of them. Selecting these gives
+no audio, and the app stops with an error after a few seconds.
 
 ### Text input (no microphone required)
 

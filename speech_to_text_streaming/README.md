@@ -92,11 +92,11 @@ cd speech_to_text_streaming
 python run_cli.py -m ../models/Synaptics/moonshine-streaming-tiny-torq
 ```
 
-If you don't pass `--device`, the app lists the available audio input devices
-and prompts you to pick one before it starts listening — device indices
-aren't stable across boards/OS images, so there's no universal default.
-Press Enter to accept the system default device, or pass `--device <N>` (or
-a device name) up front to skip the prompt, e.g. for scripted runs:
+If you don't pass `--device`, the app picks the microphone automatically: a USB
+microphone if one is connected, otherwise the PDM microphones. If neither
+is present it prints a warning and uses the system default input. Pass
+`--device <N>` (or a device name) to choose a specific one; use `--list-devices`
+to see the available devices:
 
 ```sh
 python run_cli.py -m ../models/Synaptics/moonshine-streaming-tiny-torq --device 1
