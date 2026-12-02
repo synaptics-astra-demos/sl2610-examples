@@ -3,11 +3,15 @@
 
 """Download MobileNetV2 model files from HuggingFace.
 
-    Use available torq_examples download utilities. 
+    Uses the torq_examples download utilities. Built-in models are downloaded at
+    the Hugging Face tag matching ``app_utils/torq_examples/VERSION`` (for
+    example ``2.3.0`` -> tag ``v2.3.0``), exactly as the torq_examples demos do.
 
 Usage::
 
     python setup_demo.py
+    python setup_demo.py --model-version v2.3.0   # pin a specific version
+    python setup_demo.py --no-update              # download untracked, at HEAD
 """
 
 import sys
@@ -17,19 +21,16 @@ from pathlib import Path
 from typing import Final
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+# torq_examples' own modules import each other as the top-level ``utils``
+# package. Import it the same way (rather than as ``app_utils.torq_examples.utils``)
+# so there is a single copy of DownloadError, ModelStatus, etc.
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app_utils", "torq_examples"))
 
 from app_utils.demo_utils import run_demo_setup_cli
 from app_utils.paths import MODELS_DIR
 
-from app_utils.torq_examples.utils.download import (
-    DownloadError,
-    ModelStatus,
-    ensure_model,
-    download_from_hf,
-    get_hf_revision,
-    resolve_repo_id, 
-    verify_manifest,
-)
+from utils.download import download_from_hf, hf_file_exists, list_hf_files
+from utils.model_setup import download_models
 
 logger = logging.getLogger("image_classification.setup")
 
@@ -42,83 +43,85 @@ _SAMPLES_PREFIX: Final[str] = "samples/"
 
 _MODELS_DIR: Final[str] = "../models"
 
-def _hf_file_exists(repo_id: str, filename: str) -> bool:
-    from huggingface_hub import HfApi
-
-    return HfApi().file_exists(repo_id=repo_id, filename=filename)
-
-def _list_sample_files(repo_id: str) -> list[str]:
-    from huggingface_hub import HfApi
-
-    return [
-        path for path in HfApi().list_repo_files(repo_id=repo_id)
-        if path.startswith(_SAMPLES_PREFIX) and not path.endswith("/")
-    ]
 
 def _has_required_files(model_dir: Path) -> bool:
     return (model_dir / _MODEL_FILENAME).exists() and (model_dir / _LABELS_FILENAME).exists()
 
 
-def _download_model_assets(repo_id: str, base_dir: Path) -> list[str]:
-    """Download model assets; return the manifest file list."""
+def _download_model_assets(
+    repo_id: str,
+    base_dir: Path,
+    *,
+    revision: str | None = None,
+) -> list[str]:
+    """Download model assets at ``revision``; return the manifest file list."""
     manifest_files = []
 
     for filename in (_MODEL_FILENAME, _LABELS_FILENAME):
-        if not _hf_file_exists(repo_id, filename):
-            raise FileNotFoundError(f"Required file '{filename}' not found in {repo_id}")
-        download_from_hf(repo_id, filename, base_dir=base_dir)
+        if not hf_file_exists(repo_id, filename, revision=revision):
+            raise FileNotFoundError(
+                f"Required file '{filename}' not found in {repo_id} (version {revision or 'latest'})"
+            )
+        download_from_hf(repo_id, filename, base_dir=base_dir, revision=revision)
         manifest_files.append(filename)
 
-    for sample_file in _list_sample_files(repo_id):
-        download_from_hf(repo_id, sample_file, base_dir=base_dir)
+    for sample_file in list_hf_files(repo_id, prefix=_SAMPLES_PREFIX, revision=revision):
+        download_from_hf(repo_id, sample_file, base_dir=base_dir, revision=revision)
         manifest_files.append(sample_file)
 
     return manifest_files
 
-def _refresh_model(repo_id: str, model_dir: Path, base_dir: Path) -> ModelStatus:
-    files_present = verify_manifest(model_dir) and _has_required_files(model_dir)
-    revision = get_hf_revision(repo_id)
-    return ensure_model(
-        model_dir,
-        repo_id,
-        files_present=files_present,
-        revision=revision,
-        download=lambda: _download_model_assets(repo_id, base_dir),
-    )
 
-def download_models(
+def download_image_classification(
     models: list[str] | None = None,
     *,
     base_dir: str | Path | None = None,
+    model_version: str | None = None,
+    no_update: bool = False,
+    preserve_version: bool = True,
 ) -> dict[str, Path]:
-    """Download/refresh the given MobileNetV2 models; return ``{name: model_dir}``."""
+    """Download/refresh the given MobileNetV2 models; return ``{name: model_dir}``.
 
+    Version selection, ``name:version`` specs and ``no_update`` are handled by
+    :func:`utils.model_setup.download_models`: built-in models default to the
+    torq_examples version tag, ``model_version`` (e.g. ``"v2.3.0"``) pins one
+    explicitly, and ``no_update`` downloads HEAD without tracking.
+
+    ``preserve_version=True`` keeps the version recorded in an existing
+    manifest; setup passes ``False`` so it re-resolves the version, so a copy
+    that was downloaded untracked or at HEAD is moved onto the torq_examples tag.
+    """
     if models is None:
         models = ["v2"]
     if base_dir is None:
         base_dir = _MODELS_DIR
-    base_dir = Path(base_dir)
-
-    logger.info("Resolving MobileNetV2 models: [%s]", ", ".join(models))
-    result: dict[str, Path] = {}
-    for name in models:
-        repo_id = resolve_repo_id(name, _MOBILENETV2_HF_REPO_MAP)
-        model_dir = base_dir / repo_id
-        try:
-            _refresh_model(repo_id, model_dir, base_dir)
-        except Exception as exc:
-            raise DownloadError(f"Unable to download MobileNetV2 files from {repo_id}") from exc
-        result[name] = model_dir
-        logger.info("MobileNetV2 model files ready at '%s'", model_dir)
-    return result
+    return download_models(
+        _MOBILENETV2_HF_REPO_MAP,
+        models,
+        files_present=_has_required_files,
+        download=_download_model_assets,
+        label="image_classification",
+        base_dir=base_dir,
+        model_version=model_version,
+        no_update=no_update,
+        preserve_version=preserve_version,
+    )
 
 
 def setup_image_classification(
     image_classification_models: list[str] | None = None,
+    model_version: str | None = None,
+    no_update: bool = False,
 ):
 
     def _download_models():
-        download_models(image_classification_models, base_dir=MODELS_DIR)
+        download_image_classification(
+            image_classification_models,
+            base_dir=MODELS_DIR,
+            model_version=model_version,
+            no_update=no_update,
+            preserve_version=False,
+        )
 
     requirements_txt = Path(__file__).parent / "requirements.txt"
     run_demo_setup_cli(
@@ -139,9 +142,28 @@ if __name__ == "__main__":
         "--image-classification-models",
         nargs="*",
         default=None,
-        help="Image classification model names or HF repo IDs.",
+        help="Image classification model names or HF repo IDs, optionally "
+             "'name:version' to pin a version for that model.",
+    )
+    parser.add_argument(
+        "--model-version",
+        default=None,
+        help="Model version tag to download (default: the torq_examples "
+             "version, e.g. v2.3.0). A pinned version is kept in sync with "
+             "its own tag but never upgraded.",
+    )
+    parser.add_argument(
+        "--no-update",
+        action="store_true",
+        help="Download without tracking: no .manifest.json is written, so the "
+             "model is never checked for updates (downloads the latest revision "
+             "unless a version is pinned).",
     )
     add_logging_args(parser)
     args = parser.parse_args()
     configure_logging(args.logging, args.log_file)
-    setup_image_classification(args.image_classification_models)
+    setup_image_classification(
+        args.image_classification_models,
+        model_version=args.model_version,
+        no_update=args.no_update,
+    )
