@@ -66,15 +66,15 @@ A fine-tuned **FunctionGemma 270M** turns natural-language commands into compact
 
 Clone the repository including submodules, run setup scripts, and install base Python dependencies according to the [Top Level Readme Installation Section](../README.md#installation)
 
-### Install example-specific Python dependencies
+### Change to the example directory
 
 ```bash
 cd Function_calling
-
-pip install -r requirements.txt
 ```
 
-### Download Models
+### Download models and install dependencies
+
+`setup_demo.py` first installs this example's own `requirements.txt`, then downloads the model files.
 
 ```bash
 python setup_demo.py
@@ -99,7 +99,7 @@ To enable voice (Moonshine ASR on the Torq NPU), install the PortAudio system li
 
 `setup_demo.py` is idempotent — re-run it anytime to repair missing model files. 
 
-Install the shared dependencies first (top-level `requirements.txt`), then this demo's own with `pip install -r requirements.txt`. Only the `llama_cpp_python` wheel is bundled in `../wheelhouse/`, so the rest needs a network connection.
+Install the shared dependencies first (`./setup_demos.sh` from the repository root); `setup_demo.py` then installs this demo's own. Only the `llama_cpp_python` wheel is bundled in `../wheelhouse/`, so the rest needs a network connection.
 
 ---
 

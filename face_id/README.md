@@ -35,15 +35,9 @@ environment, change to the app directory from the repository root:
 cd face_id
 ```
 
-Run the following commands from this directory. Install the Qt application's
-dependency:
-
-```sh
-python3 -m pip install -r requirements.txt
-```
-
-Run setup once before the first launch. This downloads or refreshes the three
-VMFB files from Hugging Face into the repository-level `models/` directory:
+Run setup once before the first launch. This installs the Qt application's
+dependency, then downloads or refreshes the three VMFB files from Hugging Face
+into the repository-level `models/` directory:
 
 ```sh
 python3 setup_demo.py

@@ -45,12 +45,10 @@ Additionally, code is used from `../app_utils/`.
 Clone the repository including submodules, run setup scripts, and install base Python dependencies according to the [Top Level Readme Installation Section](../README.md#installation)
 
 
-### Install example-specific dependencies
+### Change to the example directory
 
 ```bash
 cd gemma_translate
-
-pip install -r requirements.txt
 ```
 
 Install the PortAudio system libraries for microphone input:
@@ -59,7 +57,9 @@ Install the PortAudio system libraries for microphone input:
 ../setup/install_portaudio.sh
 ```
 
-### Download Models
+### Download models and install dependencies
+
+`setup_demo.py` first installs this example's own `requirements.txt`, then downloads the model files.
 
 Download the Moonshine and Gemma3 model files from HuggingFace:
 

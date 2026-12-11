@@ -31,13 +31,6 @@ Ensure your board has the following installed:
 
 Clone the repository including submodules, run setup scripts, and install base Python dependencies according to the [Top Level Readme Installation Section](../README.md#installation)
 
-### Install example-specific dependencies
-
-```bash
-cd scene_description
-
-pip install -r requirements.txt
-```
 
 ## 🖼️ Running the Scene Description Example
 
@@ -76,7 +69,9 @@ ORIENTATION = "portrait"
 cd scene_description/
 ```
 
-### Download Models
+### Download models and install dependencies
+
+`setup_demo.py` first installs this example's own `requirements.txt`, then downloads the model files.
 
 Download the LiquidAI LFM2-VL-450M model files from HuggingFace by running this setup script.
 

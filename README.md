@@ -114,30 +114,23 @@ git submodule update --init --recursive
 
 ### Setup Python Environment
 
-To get started, set up your Python environment. This step ensures all required dependencies are installed and isolated within a virtual environment:
+To get started, run the setup script from the repository root:
 
 ```bash
-python3 -m venv .venv --system-site-packages
+./setup_demos.sh
 source .venv/bin/activate
 ```
 
-Install dependencies
+It initializes the torq-examples submodule, creates the `.venv` virtual environment, installs the dependencies shared by the examples and installs the PortAudio libraries. It is safe to re-run.
 
-If **Online**:
-
-```bash
-pip install --upgrade pip
-
-pip install -r requirements.txt
-```
-
-If **offline** (the `wheelhouse/` folder holds these shared dependencies, so Object Detection and Image Classification work fully offline):
+If **offline**, install from the `wheelhouse/` folder instead (it holds the shared dependencies, so Object Detection and Image Classification work fully offline). The submodule must already be cloned:
 
 ```bash
-pip install --no-index --find-links=./wheelhouse -r requirements.txt
+./setup_demos.sh --offline
+source .venv/bin/activate
 ```
 
-This installs the dependencies shared by the examples. An example that needs more lists them in its own `requirements.txt`, and its README says to install them with `pip install -r requirements.txt` from the example folder. Those extras are not in the wheelhouse, so they need a network connection.
+An example that needs more lists it in its own `requirements.txt`, and its `setup_demo.py` installs it before downloading the models. Those extras are mostly not in the wheelhouse, so they need a network connection.
 
 ## Device Configuration
 
@@ -154,12 +147,7 @@ Installer scripts are provided:
 | `landscape_setup.sh` | Optional | Return the display to landscape orientation (undoes `portrait_setup.sh`) | No | 
 | `patch_usb_cdc.sh` | Optional | Install USB CDC/serial modules (For Neopixel controller support) | Yes | 
 
-Run the scripts one at a time:
-
-Required:
-```bash
-./setup/install_portaudio.sh
-```
+`setup_demos.sh` already runs `install_portaudio.sh`. Run the optional scripts one at a time:
 
 Optional:
 ```bash
@@ -191,16 +179,16 @@ Check out the README.md files in each of the example folders.
 
 ## Testing the Examples
 
-`tests/smoke_cli_apps.py` runs each example's command-line version with its default arguments on the board and reports PASS, FAIL, or SETUP (a model or package is missing). Run it from the repository root with the virtual environment active:
+`tests/smoke_cli_apps.py` runs each example's command-line version with its default arguments on the board and reports PASS, FAIL, or SETUP (a model or package is missing). Run `./setup_demos.sh` first, then run the test from the repository root with the virtual environment active:
 
 ```bash
 python tests/smoke_cli_apps.py
 ```
 
-It first installs the top-level `requirements.txt` once, then for each app installs the app's own `requirements.txt` (extras only) and runs its `setup_demo.py` to download the models, so it needs network access and about 1.5 GB of free disk space. Useful options:
+It runs each app's `setup_demo.py` (which installs the app's extra requirements and downloads its models) before testing it, so it needs network access and about 1.5 GB of free disk space. Useful options:
 
 - `--only <name> ...` runs only the named apps, `--skip <name> ...` leaves some out, and `--list` shows the names
-- `--skip-install` and `--skip-setup` skip the pip install and model download steps (offline runs, or repeat runs)
+- `--skip-setup` skips the `setup_demo.py` step (offline runs, or repeat runs)
 - `--strict` counts SETUP results as failures
 
 Apps that need a microphone, camera, or display (the GUIs) are not covered.

@@ -4,18 +4,17 @@
 
 """Smoke-test every app's CLI on the board with its default arguments.
 
-Run from anywhere, with the project venv active, on the target board:
+Run from anywhere on the target board, after ``./setup_demos.sh`` and with the project
+venv active:
 
     python tests/smoke_cli_apps.py              # run everything
     python tests/smoke_cli_apps.py --list       # show the cases
     python tests/smoke_cli_apps.py --only image_classification gemma_translate
     python tests/smoke_cli_apps.py --skip jellectronica --strict
 
-Before the apps are tested, the top-level ``requirements.txt`` (the dependencies the
-examples share) is installed once with pip. Before each app, its own ``requirements.txt``
-(only what the other apps do not need) is installed and its ``setup_demo.py`` is run to
-download or refresh the models, each once per app directory. Skip the installs with
---skip-install and the downloads with --skip-setup for offline runs.
+Before each app is tested, its ``setup_demo.py`` is run, as a user would: it installs the
+app's own requirements and downloads or refreshes the models, once per app directory.
+Skip that with --skip-setup for offline runs.
 Each case then runs the app's ``run_cli.py`` from the app's own directory (so
 the relative default model paths resolve) and checks:
 
@@ -112,20 +111,9 @@ class Case:
         return "run_cli.py"
 
     @property
-    def has_requirements(self) -> bool:
-        """True if the app's requirements.txt lists at least one requirement (comments don't count)."""
-        path = REPO / self.cwd / "requirements.txt"
-        if not path.is_file():
-            return False
-        return any(line.strip() and not line.strip().startswith("#") for line in path.read_text().splitlines())
-
-    @property
     def has_setup(self) -> bool:
         return (REPO / self.cwd / "setup_demo.py").is_file()
 
-
-# Stand-in for the repository root, used to run the top-level pip install.
-ROOT_CASE = Case(name="top-level", cwd=".", args=[])
 
 CASES = [
     Case(
@@ -336,7 +324,7 @@ def tail_of(text: str, n: int = 14) -> str:
 
 def run_step(cmd: list[str], case: Case, log_path: Path, timeout: int) -> tuple[bool, str, str]:
     """Run a prep command in the app's directory. Returns (ok, reason, output)."""
-    label = " ".join(cmd[1:3] if cmd[1] == "-m" else cmd[1:2])
+    label = cmd[1]
     try:
         proc = subprocess.run(
             cmd,
@@ -360,8 +348,8 @@ def run_step(cmd: list[str], case: Case, log_path: Path, timeout: int) -> tuple[
     return True, "ok", proc.stdout
 
 
-def run_case(case: Case, log_dir: Path, prep_state: dict[tuple[str, str], tuple[bool, str, str]],
-             install_timeout: int | None, setup_timeout: int | None) -> Result:
+def run_case(case: Case, log_dir: Path, prep_state: dict[str, tuple[bool, str, str]],
+             setup_timeout: int | None) -> Result:
     log_path = log_dir / f"{case.name}.log"
     started = time.monotonic()
 
@@ -370,28 +358,17 @@ def run_case(case: Case, log_dir: Path, prep_state: dict[tuple[str, str], tuple[
                       tail_of(text) if status != "PASS" else "",
                       extract_metrics(case.name, text) if text else {})
 
-    # Prep steps run once per directory: the shared requirements (repo root), then this app's
-    # extra requirements, then the model download.
-    steps = []
-    if install_timeout is not None:
-        pip_install = [sys.executable, "-m", "pip", "install", "-r", "requirements.txt"]
-        steps.append((ROOT_CASE, "pip install", pip_install, install_timeout))
-        if case.has_requirements:
-            steps.append((case, "pip install", pip_install, install_timeout))
-    if setup_timeout is not None and case.has_setup:
-        steps.append((case, "setup_demo.py", [sys.executable, "setup_demo.py"], setup_timeout))
+    # setup_demo.py runs once per app directory.
     setup_failed = ""
     setup_text = ""
-    for step_case, label, cmd, timeout in steps:
-        key = (step_case.cwd, label)
-        if key not in prep_state:
-            where = "top-level" if step_case is ROOT_CASE else step_case.cwd
-            print(f"    running {where}: {label} ...", flush=True)
-            log = log_dir / f"{'top-level' if step_case is ROOT_CASE else step_case.cwd}.{label.split()[0]}.log"
-            prep_state[key] = run_step(cmd, step_case, log, timeout)
-        ok, why, out = prep_state[key]
-        if not ok and not setup_failed:
-            setup_failed, setup_text = f"{label}: {why}", out
+    if setup_timeout is not None and case.has_setup:
+        if case.cwd not in prep_state:
+            print(f"    running {case.cwd}: setup_demo.py ...", flush=True)
+            prep_state[case.cwd] = run_step([sys.executable, "setup_demo.py"], case,
+                                            log_dir / f"{case.cwd}.setup_demo.py.log", setup_timeout)
+        ok, why, out = prep_state[case.cwd]
+        if not ok:
+            setup_failed, setup_text = f"setup_demo.py: {why}", out
     missing = [r for r in case.requires if not (REPO / case.cwd / r).exists()]
     if missing:
         if setup_failed:
@@ -566,10 +543,6 @@ def main() -> int:
     ap.add_argument("--list", action="store_true", help="list cases and exit")
     ap.add_argument("--only", nargs="+", choices=names, metavar="NAME", help="run only these cases")
     ap.add_argument("--skip", nargs="+", choices=names, metavar="NAME", default=[], help="skip these cases")
-    ap.add_argument("--skip-install", action="store_true",
-                    help="do not pip install the requirements files first (offline runs)")
-    ap.add_argument("--install-timeout", type=int, default=1800,
-                    help="seconds allowed for each pip install (default: %(default)s)")
     ap.add_argument("--skip-setup", action="store_true",
                     help="do not run each app's setup_demo.py first (offline runs)")
     ap.add_argument("--setup-timeout", type=int, default=1800,
@@ -589,20 +562,19 @@ def main() -> int:
     print(f"Running {len(selected)} case(s) with {sys.executable}\nLogs: {log_dir}\n")
 
     free_gb = shutil.disk_usage(REPO).free / 1e9
-    if free_gb < MIN_FREE_GB and not (args.skip_install and args.skip_setup):
+    if free_gb < MIN_FREE_GB and not args.skip_setup:
         print(f"ERROR: only {free_gb:.1f} GB free on the filesystem holding {REPO}; the install and "
               f"model-download steps need about {MIN_FREE_GB:.1f} GB and can fill the disk and hang the "
-              "board. Free some space, or pass --skip-install --skip-setup.")
+              "board. Free some space, or pass --skip-setup.")
         return 2
 
     results: list[Result] = []
-    prep_state: dict[tuple[str, str], tuple[bool, str, str]] = {}
-    install_timeout = None if args.skip_install else args.install_timeout
+    prep_state: dict[str, tuple[bool, str, str]] = {}
     setup_timeout = None if args.skip_setup else args.setup_timeout
     for i, case in enumerate(selected, 1):
         print(f"[{i}/{len(selected)}] {case.name} ...", flush=True)
         try:
-            res = run_case(case, log_dir, prep_state, install_timeout, setup_timeout)
+            res = run_case(case, log_dir, prep_state, setup_timeout)
         except KeyboardInterrupt:
             print("\ninterrupted")
             break

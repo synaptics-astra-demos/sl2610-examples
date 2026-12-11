@@ -28,14 +28,15 @@ Ensure your board has the following installed:
 
 Clone the repository including submodules, run setup scripts, and install base Python dependencies according to the [Top Level Readme Installation Section](../README.md#installation)
 
-### Install example-specific dependencies
+### Change to the example directory
 
 ```bash
-cd image_classification/
-pip install -r requirements.txt
+cd image_classification
 ```
 
-### Download Models
+### Download models and install dependencies
+
+`setup_demo.py` first installs this example's own `requirements.txt`, then downloads the model files.
 
 Download the MobileNetV2 model files from HuggingFace by running this setup script.
 

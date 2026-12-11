@@ -47,14 +47,14 @@ See [docs/model-conversion.md](docs/model-conversion.md) for how to convert your
 
 Clone the repository including submodules, run setup scripts, and install base Python dependencies according to the [Top Level Readme Installation Section](../README.md#installation)
 
-### Install example-specific dependencies
+### Change to the example directory
 
 ```bash
 cd jellectronica
-
-pip install -r requirements.txt
 ```
-### Download Models
+### Download models and install dependencies
+
+`setup_demo.py` first installs this example's own `requirements.txt`, then downloads the model files.
 
 Download the files from HuggingFace:
 
