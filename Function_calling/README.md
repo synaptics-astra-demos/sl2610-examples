@@ -212,6 +212,18 @@ Ready. /help for commands, Ctrl-D or /exit to leave.
 
 ---
 
+## Run it in a web browser
+
+Send commands from a browser on a computer connected over USB, with no display on the board:
+
+```bash
+python3 run_web.py
+```
+
+Type a command and press **Send**. Each turn is listed with the tool calls it made and how long it took. Add `--voice moonshine` to also take commands from the board's microphone. It takes the same `--model`, `--wled-port`, `--no-wled`, `--voice` and `--mic` options as `run_cli.py`, plus `--host` and `--port`.
+
+Open the address it prints in a browser. The server listens only on `localhost` and the USB network link. If it finds no USB network link, forward the port with `adb forward tcp:8080 tcp:8080` and open `http://localhost:8080`, or pass `--host <board-ip>`. There is no password, so anyone who can reach that address can switch the board's lights and buzzer and set alarms.
+
 ## Voice input
 
 The PyQt UI grows a **Mic** button when voice is enabled, and the REPL accepts spoken utterances mixed with typed input. Both entrypoints take the same `--voice` flag:

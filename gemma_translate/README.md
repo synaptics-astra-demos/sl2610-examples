@@ -100,6 +100,18 @@ If you do not have a microphone, run in text mode:
 python run_cli.py --text
 ```
 
+### Run it in a web browser
+
+Translate from a browser on a computer connected over USB, with no display on the board:
+
+```bash
+python3 run_web.py
+```
+
+Pick the target language, type a phrase and press **Translate**; the translation appears as the model writes it. Add `--voice` to also translate what the board's microphone hears (`--audio-device` selects the microphone). It takes the same model options as `run_cli.py`, plus `--host` and `--port`.
+
+Open the address it prints in a browser. The server listens only on `localhost` and the USB network link. If it finds no USB network link, forward the port with `adb forward tcp:8080 tcp:8080` and open `http://localhost:8080`, or pass `--host <board-ip>`. There is no password, so anyone who can reach that address can use the translator.
+
 ### Display mode
 
 The apps detect the screen orientation. To use a portrait screen, run `./setup/portrait_setup.sh` (see [Device Configuration](../README.md#device-configuration)).

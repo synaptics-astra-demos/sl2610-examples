@@ -71,6 +71,18 @@ python3 run_gui.py --tda cpu --no-device-io
 `PyQt6` is explicitly listed in the app requirements. OpenCV comes from the board
 image.
 
+### Run it in a web browser
+
+Watch the camera with detected faces and recognized names from a computer connected over USB, and enroll or remove people on the page:
+
+```bash
+python3 run_web.py
+```
+
+Type a name and press **Enroll** while one person looks at the camera; it saves the face once it has seen it in enough frames. **Remove** forgets one name and **Remove everyone** clears the list. It takes the same camera and model options as `run_gui.py` (for example `--camera-device` and `--rotate`), plus `--host` and `--port`.
+
+Open the address it prints in a browser. The server listens only on `localhost` and the USB network link. If it finds no USB network link, forward the port with `adb forward tcp:8080 tcp:8080` and open `http://localhost:8080`, or pass `--host <board-ip>`. There is no password, so anyone who can reach that address can watch the camera and change who is enrolled. One browser can view at a time.
+
 ### Headless Testing
 
 Run the same detection, keypoint, embedding, and recognition pipeline without a

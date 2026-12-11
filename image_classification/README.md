@@ -59,6 +59,18 @@ Optionally you can also set the following configurations:
 
 ---
 
+## Run it in a web browser
+
+View what the camera sees, with the model's top guess drawn on it and the top five guesses with their scores underneath, from a computer connected over USB:
+
+```bash
+python3 run_web.py
+```
+
+To classify one picture instead of the camera, pass `--image ../samples/dog_bike_car.jpg`. The page only displays results. Camera options are `--camera-device`, `--rotate` and `--flip`.
+
+Open the address it prints in a browser. The server listens only on `localhost` and the USB network link. If it finds no USB network link, forward the port with `adb forward tcp:8080 tcp:8080` and open `http://localhost:8080`, or pass `--host <board-ip>`. There is no password, so anyone who can reach that address can watch the camera. One browser can view at a time.
+
 ## Expected Output
 
 You should see output similar to the following, confirming the model ran successfully on the board hardware:

@@ -63,6 +63,18 @@ python3 run_gui.py
 Press the shutter button in the UI to capture an image from the connected camera; the captured
 photo and prompt are sent to LFM2-VL-450M on the NPU, and the description is shown once generated.
 
+### Run it in a web browser
+
+Use the camera and see the description from a computer connected over USB, with no display on the board:
+
+```bash
+python3 run_web.py
+```
+
+Press **Describe** to freeze the picture and have the model describe it, or type a question in the box and press **Ask**. The first request also loads the model. It takes the same `--camera-device`, `--rotate`, `--prompt` and `--models` options as `run_gui.py`, plus `--host` and `--port`.
+
+Open the address it prints in a browser. The server listens only on `localhost` and the USB network link. If it finds no USB network link, forward the port with `adb forward tcp:8080 tcp:8080` and open `http://localhost:8080`, or pass `--host <board-ip>`. There is no password, so anyone who can reach that address can watch the camera. One browser can view at a time.
+
 ### Run without a display
 
 `run_cli.py` takes one photo from the camera (`--camera-device auto`, the default) and prints the description in the terminal, using the same model and prompt as the GUI. The photo is saved to `scene_capture.jpg`.

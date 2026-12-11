@@ -49,22 +49,11 @@ Download the YoloV8n model files from HuggingFace by running this setup script.
 python setup_demo.py
 ```
 
-### Run it in a web browser
-
-View the board's camera with detections from a computer connected over USB:
-
-```bash
-python3 run_web.py
-```
-
-Open the address it prints in a browser. The server listens only on `localhost` and the USB network link. If it finds no USB network link, forward the port with `adb forward tcp:8080 tcp:8080` and open `http://localhost:8080`, or pass `--host <board-ip>`. There is no password, so anyone who can reach that address can watch the camera. One browser can view at a time.
-
 ### Run the object detection on an image file
 
 ```bash
 python3 run_cli.py --image ../samples/dog_bike_car.jpg
 ```
-
 
 ### Run the object detection on USB camera input or video file
 
@@ -80,6 +69,18 @@ For `--camera-device`, select a video device such as `/dev/video0`, or `auto`.
 python3 run_cli.py --camera-device auto
 ```
 
+### Run it in a web browser
+
+View the board's camera with detections from a computer connected over USB:
+
+```bash
+python3 run_web.py
+```
+
+Open the address it prints in a browser. The server listens only on `localhost` and the USB network link. If it finds no USB network link, forward the port with `adb forward tcp:8080 tcp:8080` and open `http://localhost:8080`, or pass `--host <board-ip>`. There is no password, so anyone who can reach that address can watch the camera. One browser can view at a time.
+
+### Options
+
 Optionally, you can pass the model, labels, and device. 
 
 ```bash
@@ -89,7 +90,6 @@ python3 run_cli.py \
   --labels labels.json \
   --device torq
 ```
-
 
 Optionally you can also set the following configurations:
 - `--rotate {0,90,180,270}`, Rotate the camera or video feed clockwise (default: 0, no rotation). If your camera is mounted upside down, use `--rotate 180`
