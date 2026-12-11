@@ -161,6 +161,8 @@ To switch the display back to landscape after running `portrait_setup.sh`:
 ```
 Both display scripts restart the display server and set `ORIENTATION`, `DISPLAY_WIDTH` and `DISPLAY_HEIGHT` in `/etc/profile`, so open a new terminal (or reboot) before launching an app.
 
+Apps set the display environment variables themselves. For the screen size they use, in order: `DISPLAY_WIDTH`/`DISPLAY_HEIGHT`, `ORIENTATION`, the rotation in `/etc/xdg/weston/weston.ini`, and otherwise 800x480 landscape.
+
 
 ## Examples
 

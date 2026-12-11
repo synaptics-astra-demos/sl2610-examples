@@ -32,19 +32,7 @@ Clone the repository including submodules, run setup scripts, and install base P
 
 The script applies YOLO-specific preprocessing (letterbox resizing), quantization, inference, and complex post-processing (dequantization, NMS, bounding box scaling).
 
-Optionally Set up display environment (Required for visual output).
-
-```bash
-export XDG_RUNTIME_DIR=/var/run/user/0
-export WAYLAND_DISPLAY=wayland-1
-```
-
-For portrait mode on 800x480 display:
-```bash
-export ORIENTATION=portrait
-export DISPLAY_HEIGHT=800
-export DISPLAY_WIDTH=480
-```
+The apps detect the screen orientation. To use a portrait screen, run `./setup/portrait_setup.sh` (see [Device Configuration](../README.md#device-configuration)).
 
 ### Change to the Object Detection directory
 ```bash

@@ -165,21 +165,7 @@ The compact codec (`compact_codec.py`) parses `<tool_N>(arg1,arg2)<end>` back in
 
 ## Running the demo
 
-For interactive runs of the PyQt UI from a terminal, export the Wayland env vars first so Qt can find the OOBE image's weston compositor. The systemd service handles this automatically on autostart.
-
-```bash
-export XDG_RUNTIME_DIR=/var/run/user/0
-export WAYLAND_DISPLAY=wayland-1
-export QT_QPA_PLATFORM=wayland
-export WESTON_DISABLE_GBM_MODIFIERS=true
-```
-
-For portrait mode on 800x480 display:
-```bash
-export ORIENTATION=portrait
-export DISPLAY_HEIGHT=800
-export DISPLAY_WIDTH=480
-```
+The apps detect the screen orientation. To use a portrait screen, run `./setup/portrait_setup.sh` (see [Device Configuration](../README.md#device-configuration)).
 
 Run either entrypoint:
 
@@ -537,14 +523,7 @@ If you hit a misroute on a phrasing you think should work, file an issue with th
 <details>
 <summary><strong>PyQt UI doesn't launch / "could not connect to display"</strong></summary>
 
-Qt needs Wayland env vars. Either run via the systemd service (handled for you), or export them in your shell:
-
-```bash
-export XDG_RUNTIME_DIR=/var/run/user/0
-export WAYLAND_DISPLAY=wayland-1
-export QT_QPA_PLATFORM=wayland
-export WESTON_DISABLE_GBM_MODIFIERS=true
-```
+The app sets the Wayland environment variables itself, keeping any already set in your shell, so check that `echo $WAYLAND_DISPLAY $XDG_RUNTIME_DIR` doesn't show stale values.
 
 If `weston.service` isn't running, the panel won't render anything: `systemctl status weston`.
 </details>

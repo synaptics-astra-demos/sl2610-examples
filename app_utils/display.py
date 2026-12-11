@@ -6,25 +6,59 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import time
+from pathlib import Path
 
 from PIL import Image
 
+WESTON_INI = Path("/etc/xdg/weston/weston.ini")
 
-def enable_wayland_display() -> None:
-    """Set the env vars GStreamer's waylandsink needs. Call once before showing anything."""
-    os.environ["XDG_RUNTIME_DIR"] = "/var/run/user/0"
-    os.environ["WAYLAND_DISPLAY"] = "wayland-1"
+
+def enable_wayland_display(*, qt: bool = False) -> None:
+    """Set the env vars needed to draw on the board's display. Call once before showing anything.
+
+    Values already in the environment are kept. ``qt=True`` also selects Qt's
+    Wayland backend, so call it before creating the ``QApplication``.
+    """
+    runtime_dir = os.environ.setdefault("XDG_RUNTIME_DIR", "/var/run/user/0")
+    if not os.environ.get("WAYLAND_DISPLAY"):
+        sockets = [n for n in ("wayland-1", "wayland-0") if os.path.exists(os.path.join(runtime_dir, n))]
+        os.environ["WAYLAND_DISPLAY"] = sockets[0] if sockets else "wayland-1"
+    os.environ.setdefault("WESTON_DISABLE_GBM_MODIFIERS", "true")
+    if qt:
+        os.environ["QT_QPA_PLATFORM"] = "wayland"
+
+
+def _weston_orientation() -> str | None:
+    """"portrait" if weston.ini rotates the screen by a quarter turn, else None."""
+    try:
+        text = WESTON_INI.read_text()
+    except OSError:
+        return None
+    rotated = re.search(r"^\s*transform\s*=\s*(flipped-)?(rotate-)?(90|270)\b", text, re.MULTILINE)
+    return "portrait" if rotated else None
 
 
 def display_resolution() -> tuple[int, int]:
-    """(width, height) from the ORIENTATION/DISPLAY_WIDTH/DISPLAY_HEIGHT env vars."""
-    orientation = os.environ.get("ORIENTATION", "landscape")
-    width = int(os.environ.get("DISPLAY_WIDTH", 800 if orientation == "landscape" else 480))
-    height = int(os.environ.get("DISPLAY_HEIGHT", 480 if orientation == "landscape" else 800))
-    return width, height
+    """(width, height) of the display, from the first of these that says:
+
+    ``DISPLAY_WIDTH``/``DISPLAY_HEIGHT``, ``ORIENTATION``, the screen rotation in
+    weston.ini (which systemd services see, unlike /etc/profile), else landscape.
+    """
+    orientation = os.environ.get("ORIENTATION", "").lower() or _weston_orientation()
+    width, height = (480, 800) if orientation == "portrait" else (800, 480)
+    return (
+        int(os.environ.get("DISPLAY_WIDTH") or width),
+        int(os.environ.get("DISPLAY_HEIGHT") or height),
+    )
+
+
+def is_portrait() -> bool:
+    width, height = display_resolution()
+    return height > width
 
 
 def fit_to_display(img: Image.Image, width: int | None = None, height: int | None = None,

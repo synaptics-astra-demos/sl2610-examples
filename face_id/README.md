@@ -236,7 +236,7 @@ Display sizing is configured through environment variables rather than CLI flags
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `ORIENTATION` | `landscape` | Sets the default dimensions: 800 x 480 for landscape, 480 x 800 for portrait. |
+| `ORIENTATION` | Screen rotation in `weston.ini`, else `landscape` | Sets the default dimensions: 800 x 480 for landscape, 480 x 800 for portrait. |
 | `DISPLAY_WIDTH` | Based on orientation | Overrides the window width in pixels. |
 | `DISPLAY_HEIGHT` | Based on orientation | Overrides the window height in pixels. |
 

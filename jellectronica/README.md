@@ -88,20 +88,7 @@ Audio plays on the board via USB speaker.
 
 #### For display mode
 
-Set the following environment variables for using the display. 
-
-```bash
-export XDG_RUNTIME_DIR=/var/run/user/0
-export WAYLAND_DISPLAY=wayland-1
-export WESTON_DISABLE_GBM_MODIFIERS=true
-```
-
-For portrait mode on 800x480 display:
-```bash
-export ORIENTATION=portrait
-export DISPLAY_HEIGHT=800
-export DISPLAY_WIDTH=480
-```
+The apps detect the screen orientation. To use a portrait screen, run `./setup/portrait_setup.sh` (see [Device Configuration](../README.md#device-configuration)).
 
 Start the app: 
 

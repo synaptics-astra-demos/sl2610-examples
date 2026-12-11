@@ -3,7 +3,7 @@
 By default the WLED Neopixel ring is OFF. Pass ``--wled-port /dev/ttyACM0``
 to drive an Adafruit Mini Sparkle Motion over USB-CDC.
 
-Run (after exporting the wayland env vars listed in README.md):
+Run:
     python3 run_gui.py --wled-port /dev/ttyACM0
 """
 
@@ -21,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app_utils.demo_utils import DependencyChecker, IncompatibleVersionError, MissingRequirementsError
+from app_utils.display import enable_wayland_display
 
 try:
     DependencyChecker(
@@ -109,6 +110,7 @@ def main() -> int:
     )
     args = p.parse_args()
 
+    enable_wayland_display(qt=True)
     app = QApplication(sys.argv)
     apply_theme(app)
 

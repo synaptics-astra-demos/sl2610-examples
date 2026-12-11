@@ -32,7 +32,7 @@ from PIL import Image
 import results
 import vision
 from app_utils.camera import FrameGrabber, resolve_camera_device, rotate_frame, set_camera_controls
-from app_utils.display import LiveDisplay, enable_wayland_display, fit_to_display, show_image
+from app_utils.display import LiveDisplay, display_resolution, enable_wayland_display, fit_to_display, show_image
 from app_utils.npu import cleanup_npu_after_inference, setup_npu_for_inference
 from app_utils.torq_examples.utils.inference import SimpleVMFBInferenceRunner
 
@@ -158,8 +158,7 @@ def run_video_mode(args, runner, labels):
     out_fps = int(src_fps) if src_fps > 0 else 15
     display_fps = out_fps if out_fps > 0 else 15
 
-    orientation = os.environ.get("ORIENTATION", "landscape")
-    disp_w, disp_h = (480, 800) if orientation == "portrait" else (800, 480)
+    disp_w, disp_h = display_resolution()
 
     live = LiveDisplay(disp_w, disp_h, fps=display_fps, sink_name=args.display_sink) if args.display else None
 

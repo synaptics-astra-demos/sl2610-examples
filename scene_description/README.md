@@ -34,34 +34,7 @@ Clone the repository including submodules, run setup scripts, and install base P
 
 ## 🖼️ Running the Scene Description Example
 
-Optionally set up the display environment (required for visual output):
-
-```bash
-export XDG_RUNTIME_DIR=/var/run/user/0
-export WAYLAND_DISPLAY=wayland-1
-```
-
-### Configure for Portrait Mode
-
-For portrait mode on an 800x480 display, run the shared portrait setup script (see the [Top Level Readme Device Configuration section](../README.md#device-configuration)):
-
-```bash
-./setup/portrait_setup.sh
-```
-
-This configures Weston for portrait orientation and exports the following for apps:
-
-```bash
-export ORIENTATION=portrait
-export DISPLAY_WIDTH=480
-export DISPLAY_HEIGHT=800
-```
-
-If you are not using the shared script, set `ORIENTATION` directly in `run_gui.py`:
-
-```python
-ORIENTATION = "portrait"
-```
+The apps detect the screen orientation. To use a portrait screen, run `./setup/portrait_setup.sh` (see [Device Configuration](../README.md#device-configuration)).
 
 ### Change to the Scene Description directory
 

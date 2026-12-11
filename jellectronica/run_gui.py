@@ -43,6 +43,7 @@ except (MissingRequirementsError, IncompatibleVersionError) as e:
 import cv2
 import numpy as np
 
+from app_utils.display import display_resolution, enable_wayland_display
 from app_utils.npu import cleanup_npu_after_inference, setup_npu_for_inference
 from detector import Detector
 from tracker import Tracker, TrackedJellyfish
@@ -51,8 +52,6 @@ from music_engine import MusicEngine, NOTE_GRID
 #  Configuration 
 DEFAULT_LOCAL_VIDEO = "../samples/jellyfish.mp4"
 DETECT_INTERVAL_S = 0.15
-DISPLAY_W = 480
-DISPLAY_H = 800
 GRID_COLS = 8
 GRID_ROWS = 4
 
@@ -163,15 +162,34 @@ ROW_COLORS = [
     (100, 255, 180),  # Row 3: teal (bass)
 ]
 
+def video_size(w, h):
+    """(width, height) of the 16:9 video area on a ``w``x``h`` display."""
+    video_w = w * 3 // 5 if w > h else w
+    return video_w, video_w * 9 // 16
+
 class UIOverlay:
     def __init__(self, w, h):
         self.w, self.h = w, h
         self.static_layer = np.zeros((h, w, 4), dtype=np.uint8)
         
-        # Determine letterbox boundaries once
-        self.video_h = int(w * (720 / 1280)) # Assuming 16:9 720p source
+        # Portrait: video across the full width, metrics above and below it.
+        # Landscape: video on the left, metrics in a panel to its right.
+        landscape = w > h
+        self.video_w, self.video_h = video_size(w, h)
         self.top_pad = (h - self.video_h) // 2
         self.bot_pad = self.top_pad + self.video_h
+
+        panel_x = self.video_w if landscape else 0
+        self.mid_x = panel_x + (w - panel_x) // 2
+        left = panel_x + 20
+        # (label, value) baselines for NPU latency and frame rate
+        if landscape:
+            self.npu_pos = ((left, 135), (left, 180))
+            self.fps_pos = ((left, 215), (left, 260))
+        else:
+            self.npu_pos = ((20, 135), (20, 180))
+            self.fps_pos = ((260, 135), (260, 180))
+        self.bot_start = h - (190 if landscape else 265)
         
         self._precompute_static()
 
@@ -179,11 +197,11 @@ class UIOverlay:
         """Draw elements that never change (labels, backgrounds, grid lines)."""
         # Grid lines (subtle)
         for c in range(1, GRID_COLS):
-            x = int(c * self.w / GRID_COLS)
+            x = int(c * self.video_w / GRID_COLS)
             cv2.line(self.static_layer, (x, self.top_pad), (x, self.bot_pad), (255, 255, 255, 40), 1)
         for r in range(1, GRID_ROWS):
             y = self.top_pad + int(r * self.video_h / GRID_ROWS)
-            cv2.line(self.static_layer, (0, y), (self.w, y), (255, 255, 255, 40), 1)
+            cv2.line(self.static_layer, (0, y), (self.video_w, y), (255, 255, 255, 40), 1)
 
         # --- TOP METRICS AREA ---
         # Subtle header bar
@@ -195,16 +213,14 @@ class UIOverlay:
         (tw, th), _ = cv2.getTextSize(title, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 2)
         cv2.putText(self.static_layer, title, (self.w // 2 - tw // 2, 40), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (220, 220, 240, 255), 2, cv2.LINE_AA)
         
-        cv2.putText(self.static_layer, "SYSTEM METRICS", (20, 95), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (160, 160, 180, 255), 1, cv2.LINE_AA)
+        cv2.putText(self.static_layer, "SYSTEM METRICS", (self.npu_pos[0][0], 95), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (160, 160, 180, 255), 1, cv2.LINE_AA)
         
-        cv2.putText(self.static_layer, "NPU LATENCY", (20, 135), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (120, 120, 120, 255), 1, cv2.LINE_AA)
-        cv2.putText(self.static_layer, "FRAME RATE", (260, 135), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (120, 120, 120, 255), 1, cv2.LINE_AA)
+        cv2.putText(self.static_layer, "NPU LATENCY", self.npu_pos[0], cv2.FONT_HERSHEY_SIMPLEX, 0.35, (120, 120, 120, 255), 1, cv2.LINE_AA)
+        cv2.putText(self.static_layer, "FRAME RATE", self.fps_pos[0], cv2.FONT_HERSHEY_SIMPLEX, 0.35, (120, 120, 120, 255), 1, cv2.LINE_AA)
 
         # --- BOTTOM METRICS AREA ---
-        bot_start = self.h - 265
-        
         # Center everything in this section
-        mid_x = self.w // 2
+        bot_start, mid_x = self.bot_start, self.mid_x
         
         # Small centered divider
         cv2.line(self.static_layer, (mid_x - 50, bot_start + 20), (mid_x + 50, bot_start + 20), (100, 255, 150, 150), 1)
@@ -220,13 +236,12 @@ class UIOverlay:
         # Start with static content
         np.copyto(frame, self.static_layer)
         
-        w, h = self.w, self.h
-        mid_x = w // 2
+        w, mid_x = self.video_w, self.mid_x  # w: width of the video area
         video_h, top_pad = self.video_h, self.top_pad
         now = time.time()
 
         # Create a view of the frame for the video area to enable automatic clipping
-        video_roi = frame[top_pad:self.bot_pad, :]
+        video_roi = frame[top_pad:self.bot_pad, :w]
 
         # Active triggers (ripple)
         alive_triggers = []
@@ -284,13 +299,13 @@ class UIOverlay:
             cv2.circle(video_roi, (int(jf.smooth_x * w), int(jf.smooth_y * video_h)), 2, (0, 255, 200, 255), -1)
 
         # Dynamic Metrics (drawn on full frame)
-        cv2.putText(frame, f"{npu_ms:.1f} ms", (20, 180), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (100, 220, 255, 255), 2, cv2.LINE_AA)
-        cv2.putText(frame, f"{fps:.1f} FPS", (260, 180), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (180, 180, 255, 255), 2, cv2.LINE_AA)
+        cv2.putText(frame, f"{npu_ms:.1f} ms", self.npu_pos[1], cv2.FONT_HERSHEY_SIMPLEX, 1.2, (100, 220, 255, 255), 2, cv2.LINE_AA)
+        cv2.putText(frame, f"{fps:.1f} FPS", self.fps_pos[1], cv2.FONT_HERSHEY_SIMPLEX, 1.2, (180, 180, 255, 255), 2, cv2.LINE_AA)
         
         # Centered counter
         count_str = str(jelly_count)
         (cw, ch), _ = cv2.getTextSize(count_str, cv2.FONT_HERSHEY_SIMPLEX, 2.8, 3)
-        cv2.putText(frame, count_str, (mid_x - cw // 2, self.h - 265 + 140), cv2.FONT_HERSHEY_SIMPLEX, 2.8, (120, 255, 150, 255), 3, cv2.LINE_AA)
+        cv2.putText(frame, count_str, (mid_x - cw // 2, self.bot_start + 140), cv2.FONT_HERSHEY_SIMPLEX, 2.8, (120, 255, 150, 255), 3, cv2.LINE_AA)
         
         return frame, self.bot_pad
 
@@ -492,8 +507,9 @@ def main():
     parser.add_argument("--no-audio", action="store_true")
     parser.add_argument("--no-ai", action="store_true", help="Disable MelodyRNN AI accompaniment")
 
-    parser.add_argument("--width", type=int, default=DISPLAY_W)
-    parser.add_argument("--height", type=int, default=DISPLAY_H)
+    display_w, display_h = display_resolution()
+    parser.add_argument("--width", type=int, default=display_w)
+    parser.add_argument("--height", type=int, default=display_h)
     parser.add_argument("--audio-driver", default="alsa")
     parser.add_argument("--alsa-device", default=None)
     args = parser.parse_args()
@@ -505,9 +521,7 @@ def main():
     print("============================================")
 
     # Wayland env
-    os.environ["XDG_RUNTIME_DIR"] = "/var/run/user/0"
-    os.environ["WESTON_DISABLE_GBM_MODIFIERS"] = "true"
-    os.environ["WAYLAND_DISPLAY"] = "wayland-1"
+    enable_wayland_display()
 
     setup_npu_for_inference()
     create_symlink_for_python()
@@ -551,7 +565,7 @@ def main():
     else:
         print("[3/3] Audio disabled")
 
-    video_w, video_h = 480, 270
+    video_w, video_h = video_size(W, H)
     uri = "file://" + os.path.abspath(source)
 
     if source.endswith(".h264"):
@@ -591,7 +605,7 @@ def main():
         "fdsink", "fd=1", "sync=false",
 
         # Branch 3: UI from Python to Compositor
-        "fdsrc", "fd=0", "blocksize=1536000", "!",
+        "fdsrc", "fd=0", f"blocksize={W * H * 4}", "!",
         "rawvideoparse", "use-sink-caps=false", f"width={W}", f"height={H}", "format=bgra", "framerate=30/1", "!",
         "queue", "max-size-buffers=1", "!",
         "comp.sink_1",
@@ -798,7 +812,7 @@ def main():
                 
                 ai_notes = music.get_recent_ai_notes() if music else []
                 ai_active = music.ai_enabled if music else False
-                canvas = draw_ai_bar(canvas, ai_notes, ai_active, bot_y)
+                draw_ai_bar(canvas[:, :video_w], ai_notes, ai_active, bot_y)  # draws in place
                 t_draw_end = time.time()
                 draw_ms = (t_draw_end - t_draw_start) * 1000
 
