@@ -169,7 +169,7 @@ Apps set the display environment variables themselves. For the screen size they 
 Check out the README.md files in each of the example folders. 
 
 - [object_detection](object_detection/README.md) - detect objects with YoloV8
-- [face_id](face_id/README.md) - Qt face detection, recognition, and enrollment
+- [face_id](face_id/README.md) - face detection, recognition, and enrollment
 - [image_classification](image_classification/README.md) - classify images with MobileNetV2
 - [speech_to_text](speech_to_text/README.md) - capture speech sentences with Moonshine
 - [speech_to_text_streaming](speech_to_text_streaming/README.md) - capture speech word-by-word with Moonshine V2
@@ -177,6 +177,10 @@ Check out the README.md files in each of the example folders.
 - [scene_description](scene_description/README.md) - describe a camera photo with LiquidAI LFM2-VL
 - [function_calling](Function_calling/README.md) - control a device with natural language
 - [jellectronica](jellectronica/README.md) - turn a video stream into ambient music with Melody RNN
+
+### Using the examples from a web browser
+
+These examples have a `run_web.py` that shows the app in a browser on your computer, so the board needs no display: object_detection, face_id, image_classification, scene_description, gemma_translate, function_calling and jellectronica. With the board connected over adb, run `python3 run_web.py` in the example's folder, then on your computer run `adb forward tcp:8080 tcp:8080` and open `http://localhost:8080`. The page has no password, so anyone who can reach it can use it. See each example's README for its controls and options.
 
 
 ## Testing the Examples
@@ -193,7 +197,7 @@ It runs each app's `setup_demo.py` (which installs the app's extra requirements 
 - `--skip-setup` skips the `setup_demo.py` step (offline runs, or repeat runs)
 - `--strict` counts SETUP results as failures
 
-Apps that need a microphone, camera, or display (the GUIs) are not covered.
+Apps that need a microphone, camera, or display (the GUIs) are not covered. jellectronica is tested through its web version, `run_web.py`.
 
 
 ## Auto-start with Systemd (GUI Demos)

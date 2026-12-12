@@ -82,7 +82,13 @@ Start the app:
  python3 run_web.py
  ```
 
-Open the address it prints in a browser. The server listens only on `localhost` and the USB network link. If it finds no USB network link, forward the port with `adb forward tcp:8080 tcp:8080` and open `http://localhost:8080`, or pass `--host <board-ip>`. There is no password, so anyone who can reach that address can watch the video. One browser can view at a time.
+On your computer, forward the port and open the page in a browser:
+
+```bash
+adb forward tcp:8080 tcp:8080
+```
+
+Then go to `http://localhost:8080`. The server always listens on the board's `localhost`, which is what `adb forward` connects to. If the board also has a USB network link, it listens there too, and prints that address. It does not listen on Wi-Fi or Ethernet unless you pass `--host <board-ip>`. There is no password, so anyone who can reach that address can watch the video. One browser can view at a time.
 
 The page shows the annotated video, the notes played, the AI accompaniment notes, the jellyfish count and the frame rate.
 
