@@ -1,19 +1,20 @@
 """
-Jellectronica: Coralboard Native Edition — On-Device Server
+Jellectronica: Coralboard Native Edition — viewed in a web browser
 ==================================================
 Runs entirely on the Coral board:
   • NPU detection (Torq/IREE moon320.vmfb)
   • SoftSynth audio → ALSA → USB Audio DAC
-  • MJPEG stream + WebSocket events served to laptop browser
+  • Annotated video, notes and stats shown in a web browser
 
 Usage:
-    python3 run_cli.py
-    python3 run_cli.py --video video/jellyfish.mp4
-    python3 run_cli.py --audio-driver alsa --alsa-device hw:0,0
+    python3 run_web.py
+    python3 run_web.py --video ../samples/jellyfish.mp4
+    python3 run_web.py --audio-driver alsa --alsa-device hw:0,0 --port 8080
 """
 
-import argparse, json, math, os, queue, re, subprocess, shutil
+import argparse, math, os, queue, re, subprocess, shutil
 import socket, sys, threading, time
+from collections import deque
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -30,9 +31,9 @@ except (MissingRequirementsError, IncompatibleVersionError) as e:
 
 import cv2
 import numpy as np
-from flask import Flask, Response
 
 from app_utils.npu import cleanup_npu_after_inference, setup_npu_for_inference
+from app_utils.web import WebState, create_app, serve
 from detector import Detector
 from tracker import Tracker, TrackedJellyfish
 from music_engine import MusicEngine, NOTE_GRID
@@ -47,11 +48,13 @@ STREAM_MAX_FPS = 5
 STREAM_JPEG_QUALITY = 25
 STREAM_MAX_HEIGHT = 400
 
+# The inference loop runs (and the music plays) whether or not a browser is open;
+# it hands annotated frames to the page through this queue.
 _frame_queue: queue.Queue = queue.Queue(maxsize=2)
-_ws_queues: list = []
-_ws_lock = threading.Lock()
-
-app = Flask(__name__)
+_state = WebState()
+_ROW_LABELS = ["ARP", "PAD", "CHORD", "BASS"]
+_recent_notes: deque = deque(maxlen=8)
+_recent_ai_notes: deque = deque(maxlen=8)
 
 _NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"]
 
@@ -82,12 +85,15 @@ ROW_COLORS = [
     (200, 120, 255), (100, 255, 180),
 ]
 
-def broadcast(event: dict):
-    msg = json.dumps(event)
-    with _ws_lock:
-        for q in list(_ws_queues):
-            try: q.put_nowait(msg)
-            except Exception: pass
+def show_trigger(row: int, note: int):
+    """List the note on the page (newest first)."""
+    _recent_notes.appendleft(f"{_ROW_LABELS[row]}: {midi_to_name(note)}")
+    _state.set_field("Notes", "\n".join(_recent_notes))
+
+
+def show_ai_note(note: int):
+    _recent_ai_notes.appendleft(midi_to_name(note))
+    _state.set_field("AI accompaniment", " ".join(_recent_ai_notes))
 
 
 # ── Physics Engine ─────────────────────────────────────────────
@@ -279,9 +285,7 @@ def _detection_thread(detector, tracker):
                 _music.trigger_cell(row, col)
 
 
-            broadcast({"type": "trigger", "row": row, "col": col,
-                       "note": note, "noteName": midi_to_name(note),
-                       "hue": cell_hue(row, col)})
+            show_trigger(row, note)
 
         # Physics collisions
         if _physics:
@@ -294,7 +298,6 @@ def _detection_thread(detector, tracker):
 
         with _detect_results_lock:
             _jelly_count = tracker.count
-            broadcast({"type": "count", "count": tracker.count})
 
         # Feed jellyfish count to AI accompaniment
         if _music:
@@ -305,9 +308,7 @@ def _detection_thread(detector, tracker):
             ai_notes = _music.get_recent_ai_notes()
             for note_info in ai_notes:
                 if note_info["t"] > _detection_thread._last_ai_t:
-                    broadcast({"type": "ai_note",
-                               "note": note_info["midi"],
-                               "noteName": midi_to_name(note_info["midi"])})
+                    show_ai_note(note_info["midi"])
                     _detection_thread._last_ai_t = note_info["t"]
 
 
@@ -523,15 +524,12 @@ def inference_loop(video_path: str, model_path: str):
                     _triggers_list, _clash_fx_list,
                     _trigger_count, _jelly_count, _fps)
 
-            _, jpeg = cv2.imencode(".jpg", annotated,
-                                   [cv2.IMWRITE_JPEG_QUALITY, STREAM_JPEG_QUALITY])
-            frame_bytes = jpeg.tobytes()
             try:
-                _frame_queue.put_nowait(frame_bytes)
+                _frame_queue.put_nowait(annotated)
             except queue.Full:
                 try:
                     _frame_queue.get_nowait()
-                    _frame_queue.put_nowait(frame_bytes)
+                    _frame_queue.put_nowait(annotated)
                 except Exception: pass
 
             if not is_stream:
@@ -540,164 +538,16 @@ def inference_loop(video_path: str, model_path: str):
                     time.sleep(frame_duration - elapsed)
 
 
-# ── Flask routes ────────────────────────────────────────────────
-def generate_mjpeg():
+# ── Web page ────────────────────────────────────────────────────
+def video_stream():
+    """Yield (annotated frame, stats) for the page for as long as it is open."""
     while True:
         try:
-            frame_bytes = _frame_queue.get(timeout=1.0)
+            frame = _frame_queue.get(timeout=1.0)
         except queue.Empty:
             continue
-        yield (b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + frame_bytes + b"\r\n")
+        yield frame, {"Jellyfish": _jelly_count, "Notes played": _trigger_count, "FPS": f"{_fps:.1f}"}
 
-@app.route("/stream")
-def stream():
-    return Response(generate_mjpeg(),
-                    mimetype="multipart/x-mixed-replace; boundary=frame")
-
-def run_ws_server(host: str, port: int):
-    import asyncio, websockets
-    async def handler(ws):
-        q = asyncio.Queue(maxsize=50)
-        with _ws_lock: _ws_queues.append(q)
-        print(f"[WS] Client connected")
-        try:
-            while True:
-                msg = await q.get()
-                await ws.send(msg)
-        except Exception: pass
-        finally:
-            with _ws_lock:
-                if q in _ws_queues: _ws_queues.remove(q)
-            print(f"[WS] Client disconnected")
-    async def serve():
-        async with websockets.serve(handler, host, port):
-            print(f"[WS] WebSocket server on ws://{host}:{port}")
-            await asyncio.Future()
-    asyncio.run(serve())
-PAGE_HTML = """<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Jellectronica — Live Monitor</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      background: #050510; color: #e0e0ff;
-      font-family: 'Inter', system-ui, sans-serif;
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      min-height: 100vh; overflow: hidden;
-    }
-    h1 {
-      font-size: 1.1rem; font-weight: 300;
-      letter-spacing: 0.25em; color: #88aaff;
-      margin-bottom: 14px; text-transform: uppercase;
-    }
-    #video-wrap {
-      position: relative;
-      border: 1px solid rgba(80,120,255,0.2);
-      border-radius: 10px; overflow: hidden;
-      box-shadow: 0 0 60px rgba(80,120,255,0.12), 0 0 120px rgba(80,120,255,0.05);
-    }
-    #stream-img {
-      display: block; width: 100%; height: auto;
-      max-width: 960px; border-radius: 10px;
-      background: #111;
-    }
-    #status {
-      margin-top: 12px; font-size: 0.72rem;
-      color: #445; letter-spacing: 0.1em;
-    }
-    #jf-count { color: #88aaff; font-weight: 600; }
-    #ws-status { transition: color 0.3s; }
-    #audio-badge {
-      margin-top: 8px; font-size: 0.65rem;
-      color: #4a5; letter-spacing: 0.08em;
-      display: flex; align-items: center; gap: 6px;
-    }
-    #audio-dot {
-      width: 6px; height: 6px; background: #4a5;
-      border-radius: 50%;
-      animation: pulse-dot 2.5s ease-in-out infinite;
-    }
-    #log {
-      position: fixed; bottom: 14px; right: 14px;
-      font-size: 0.6rem; color: #3a3a55;
-      text-align: right; max-width: 200px;
-      pointer-events: none;
-      font-family: 'SF Mono', 'Fira Code', monospace;
-    }
-    #log div { opacity: 0; animation: log-in 0.3s ease forwards; }
-    @keyframes log-in { to { opacity: 1; } }
-  </style>
-</head>
-<body>
-  <h1>🪼 Jellectronica 🪼</h1>
-  <div id="video-wrap">
-    <img id="stream-img" src="" alt="Jellectronica Stream">
-  </div>
-  <div id="status">
-    Jellyfish: <span id="jf-count">—</span>
-    &nbsp;·&nbsp; WS: <span id="ws-status">connecting…</span>
-  </div>
-  <div id="audio-badge">
-    <div id="audio-dot"></div>
-    Audio playing on board (SoftSynth → USB DAC)
-  </div>
-  <div id="ai-badge" style="margin-top:4px;font-size:0.65rem;color:#b48cff;letter-spacing:0.08em;display:flex;align-items:center;gap:6px">
-    <div id="ai-dot" style="width:6px;height:6px;background:#b48cff;border-radius:50%;animation:pulse-dot 2s ease-in-out infinite"></div>
-    <span id="ai-status">AI Accompaniment: waiting…</span>
-    <span id="ai-notes" style="color:#8a6cbf;font-family:'SF Mono','Fira Code',monospace;font-size:0.58rem;margin-left:8px"></span>
-  </div>
-  <div id="log"></div>
-  <script>
-    // Lazy-load MJPEG stream after page load (prevents page load blocking)
-    document.getElementById('stream-img').src = '/stream';
-    const logEl = document.getElementById('log');
-    const rowLabels = ['ARP', 'PAD', 'CHORD', 'BASS'];
-    const rowColors = ['#f0c864','#64c8f0','#c878ff','#64ffb4'];
-    function logEvent(name, row) {
-      const d = document.createElement('div');
-      d.textContent = rowLabels[row]+': '+name;
-      d.style.color = rowColors[row] || '#888';
-      logEl.prepend(d);
-      while (logEl.children.length > 8) logEl.removeChild(logEl.lastChild);
-    }
-    function connectWS() {
-      const wsUrl = 'ws://'+location.hostname+':'+(parseInt(location.port)+1);
-      const ws = new WebSocket(wsUrl);
-      document.getElementById('ws-status').textContent = 'connecting…';
-      ws.onopen = () => {
-        document.getElementById('ws-status').textContent = '✓ live';
-        document.getElementById('ws-status').style.color = '#4f4';
-      };
-      ws.onmessage = (evt) => {
-        const e = JSON.parse(evt.data);
-        if (e.type === 'trigger') logEvent(e.noteName, e.row);
-        else if (e.type === 'count') document.getElementById('jf-count').textContent = e.count;
-        else if (e.type === 'ai_note') {
-          document.getElementById('ai-status').textContent = 'AI Accompaniment: active';
-          const an = document.getElementById('ai-notes');
-          an.textContent = e.noteName + ' ' + an.textContent.split(' ').slice(0,8).join(' ');
-        }
-      };
-      ws.onclose = () => {
-        document.getElementById('ws-status').textContent = 'reconnecting…';
-        document.getElementById('ws-status').style.color = '#f84';
-        setTimeout(connectWS, 2000);
-      };
-    }
-    connectWS();
-  </script>
-</body>
-</html>"""
-
-@app.route("/")
-def index():
-    return PAGE_HTML
 
 # ── Entry point ─────────────────────────────────────────────────
 def main():
@@ -709,9 +559,8 @@ def main():
                          metavar="URL", help="Use a YouTube livestream instead of --video "
                          "(defaults to the Monterey Bay Aquarium jelly cam if URL is omitted)")
     parser.add_argument("--model", default="../models/Synaptics/yolov8-od-nano-jellyfish-int8-torq/moon320_int8.vmfb", help="Model path (.vmfb for NPU, .onnx for CPU)")
-    parser.add_argument("--host", default="0.0.0.0", help="Bind host")
-    parser.add_argument("--port", type=int, default=5002, help="HTTP port")
-    parser.add_argument("--ws-port", type=int, default=5003, help="WebSocket port")
+    parser.add_argument("--host", help="Address to listen on (default: localhost and the USB network link)")
+    parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--audio-driver", type=str, default=None, help="Audio driver (alsa, auto)")
     parser.add_argument("--alsa-device", type=str, default=None, help="ALSA device (e.g. hw:0,0)")
     parser.add_argument("--no-audio", action="store_true", help="Disable audio")
@@ -725,8 +574,6 @@ def main():
     print("╚═══════════════════════════════════════════════════╝")
     print(f"  Video  : {video_source}")
     print(f"  Model  : {args.model}")
-    print(f"  HTTP   : http://{args.host}:{args.port}")
-    print(f"  WS     : ws://{args.host}:{args.ws_port}")
 
 
     setup_npu_for_inference()
@@ -753,23 +600,20 @@ def main():
 
 
 
+    if _music:
+        _state.set_field("Audio", "Playing on the board (SoftSynth → USB speaker)")
+
     # ── Physics engine ──
     _physics = PhysicsEngine(cooldown=10.0)
-
-    # ── Start WebSocket server ──
-    ws_thread = threading.Thread(
-        target=run_ws_server, args=(args.host, args.ws_port), daemon=True)
-    ws_thread.start()
 
     # ── Start inference loop ──
     inf_thread = threading.Thread(
         target=inference_loop, args=(video_source, args.model), daemon=True)
     inf_thread.start()
 
-    # ── Start Flask HTTP server ──
-    print(f"\n[Server] Starting at http://{args.host}:{args.port}")
-    print(f"[Server] Open in your laptop browser to monitor\n")
-    app.run(host=args.host, port=args.port, threaded=True, debug=False)
+    # ── Start the web server ──
+    app = create_app("Jellectronica", video_stream, state=_state, jpeg_quality=STREAM_JPEG_QUALITY)
+    serve(app, args.host, args.port)
 
 
 if __name__ == "__main__":

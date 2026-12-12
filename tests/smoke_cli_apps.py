@@ -105,10 +105,7 @@ class Case:
     ready_url: str | None = None
     settle: int = 5
     note: str = ""
-
-    @property
-    def script(self) -> str:
-        return "run_cli.py"
+    script: str = "run_cli.py"
 
     @property
     def has_setup(self) -> bool:
@@ -208,9 +205,10 @@ CASES = [
         name="jellectronica",
         cwd="jellectronica",
         args=[],
+        script="run_web.py",
         kind="service",
         requires=["../models/Synaptics/yolov8-od-nano-jellyfish-int8-torq/moon320_int8.vmfb"],
-        ready_url="http://127.0.0.1:5002/",
+        ready_url="http://127.0.0.1:8080/",
         timeout=180,
         note="Web server: checks it serves HTTP on the default port.",
     ),
