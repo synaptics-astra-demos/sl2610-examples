@@ -198,8 +198,7 @@ bash scripts/install-service.sh
 
 ```text
 Loading model from functiongemma-physical-ai-v10-Q5_K_M.gguf done in 3.3s.
-auto-detected WLED port: /dev/ttyACM0
-HardwareDevice ready (status_leds=3, wled=yes, gpiod=yes, buzzer=gpiochip0 6)
+HardwareDevice ready (status_leds=3, wled=no, gpiod=yes, buzzer=gpiochip0 6)
 Warming up done in 1.1s.
 Ready. /help for commands, Ctrl-D or /exit to leave.
 >>> Turn the red light on
@@ -208,7 +207,7 @@ Ready. /help for commands, Ctrl-D or /exit to leave.
 >>>
 ```
 
-`auto-detected WLED port` only appears when a Mini Sparkle Motion is plugged in. With no `/dev/ttyACM*` device present you'll see `no WLED device detected — running in HAT-only mode` instead, and `wled=no` in the next line.
+`wled=no` means the Neopixel ring is not used (the default). With `--wled-port /dev/ttyACM0` it shows `wled=yes`.
 
 ---
 
@@ -220,7 +219,7 @@ Send commands from a browser on a computer connected over USB, with no display o
 python3 run_web.py
 ```
 
-Type a command and press **Send**, or click one of the "Try saying" examples under the box ("Turn the red light on", "Make a beep", "How much memory is free?"). Each turn is listed with the tool calls it made and how long it took. Add `--voice moonshine` to also take commands from the board's microphone. While it is listening, the page shows a microphone icon and "Speak to interact"; the icon dims while it works on a command. It takes the same `--model`, `--wled-port`, `--no-wled`, `--voice` and `--mic` options as `run_cli.py`, plus `--host` and `--port`.
+Type a command and press **Send**, or click one of the "Try saying" examples under the box ("Turn the red light on", "Make a beep", "How much memory is free?"). Each turn is listed with the tool calls it made and how long it took. Add `--voice moonshine` to also take commands from the board's microphone. While it is listening, the page shows a microphone icon and "Speak to interact"; the icon dims while it works on a command. It takes the same `--model`, `--wled-port`, `--voice` and `--mic` options as `run_cli.py`, plus `--host` and `--port`.
 
 On your computer, forward the port and open the page in a browser:
 
@@ -266,19 +265,12 @@ wget -O ../models/Synaptics/moonshine-tiny-bf16-torq/tokenizer.json \
 
 ## WLED Neopixel ring (optional)
 
-Plug an Adafruit Mini Sparkle Motion (6314) running WLED firmware + a WS2812B Neopixel ring (Adafruit 2539) into a USB-A port. Verify it enumerates and then just run the demo — auto-detect picks up the first `/dev/ttyACM*` and the dispatcher routes `set_lights` calls to the ring automatically:
+The Neopixel ring is **off unless you ask for it**; the demo never probes or opens a serial port on its own. Plug an Adafruit Mini Sparkle Motion (6314) running WLED firmware + a WS2812B Neopixel ring (Adafruit 2539) into a USB-A port, confirm it enumerated, then pass its port with `--wled-port` and the dispatcher routes `set_lights` calls to the ring:
 
 ```bash
 ls /dev/ttyACM*               # confirm the Sparkle Motion enumerated
-python3 run_cli.py               # auto-detect handles the rest
-python3 run_gui.py --fullscreen
-```
-
-To pin a specific device or to disable WLED while one is plugged in:
-
-```bash
-python3 run_cli.py --wled-port /dev/ttyACM1   # pin
-python3 run_cli.py --no-wled                  # force HAT-only
+python3 run_cli.py --wled-port /dev/ttyACM0
+python3 run_gui.py --fullscreen --wled-port /dev/ttyACM0
 ```
 
 Without WLED hardware, `set_lights` calls route to the HAT 3-LED indicators automatically — non-RGB colors are mapped to the closest red/green/blue combo, and effects are approximated on the 3 LEDs. The rest of the demo (buzzer, alarms, system status, chat) works unchanged.
@@ -336,8 +328,7 @@ Every runtime knob is a CLI flag — no env vars to remember, no config files to
 | `--voice MODE` | `off` | both | `off` / `stub` / `moonshine` |
 | `--mic INDEX_OR_NAME` (alias `--audio-device`) | USB mic, then PDM mic | both | Sounddevice device index or substring (e.g. `0`, `hw:0,2`, `USB`) |
 | `--moonshine-dir PATH` | `../models/Synaptics/moonshine-tiny-bf16-torq/` | both | Where Moonshine VMFB + tokenizer live |
-| `--wled-port PATH` | auto-detect `/dev/ttyACM*` | both | Pin a specific Mini Sparkle Motion serial device. Omit to use the first `/dev/ttyACM*` found. |
-| `--no-wled` | off | both | Disable WLED entirely, even if a serial device is present |
+| `--wled-port PATH` | off | all | Enable the Mini Sparkle Motion Neopixel ring on this serial device (e.g. `/dev/ttyACM0`). Omit to leave the ring unused. |
 | `--wled-baud N` | `115200` | both | WLED serial baud rate |
 | `--screenshot-dir PATH` | `/tmp` | `run_gui.py` | Where `Ctrl+P` writes PNGs |
 | `--fullscreen` | off | `run_gui.py` | Skip window decorations, fill the 7" panel |
@@ -557,7 +548,7 @@ dmesg | tail -20           # look for "cdc_acm" attach
 ls /dev/ttyACM*
 ```
 
-If it enumerates as `ttyACM1` or higher, pass that path explicitly to `--wled-port`. If nothing shows up, try a different USB-A port or cable — some USB-C-to-A cables are charge-only.
+Pass the path it enumerated as (for example `ttyACM1`) to `--wled-port`. If nothing shows up, try a different USB-A port or cable — some USB-C-to-A cables are charge-only.
 </details>
 
 <details>

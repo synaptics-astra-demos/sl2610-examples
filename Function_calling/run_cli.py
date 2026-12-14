@@ -9,9 +9,8 @@ Two modes:
     # turn — including the first — settles to ~1-2s.)
     python3 run_cli.py
 
-A connected Adafruit Mini Sparkle Motion + WS2812B ring over USB-CDC is
-auto-detected at ``/dev/ttyACM*``. Pass ``--wled-port`` to override or
-``--no-wled`` to disable.
+The Adafruit Mini Sparkle Motion + WS2812B ring (USB-CDC) is OFF unless you
+pass ``--wled-port /dev/ttyACM0``; nothing is probed or opened otherwise.
 
 The REPL supports slash commands (``/help``, ``/tools``, ``/stats``,
 ``/clear``, ``/exit``) and persists prompt history across sessions to
@@ -23,7 +22,6 @@ from __future__ import annotations
 
 import argparse
 import atexit
-import glob
 import logging
 import os
 import readline
@@ -254,12 +252,7 @@ def main() -> None:
     p.add_argument(
         "--wled-port",
         help="USB-CDC port for the Mini Sparkle Motion (e.g. /dev/ttyACM0). "
-             "If omitted, the first /dev/ttyACM* is auto-detected.",
-    )
-    p.add_argument(
-        "--no-wled",
-        action="store_true",
-        help="Disable WLED entirely, even if a /dev/ttyACM* is present.",
+             "If omitted, the Neopixel ring is not used.",
     )
     p.add_argument("--wled-baud", type=int, default=115200,
                    help="WLED serial baud rate (default 115200)")
@@ -291,28 +284,16 @@ def main() -> None:
     with _Spinner(f"Loading model from {args.model.name}"):
         model = FunctionGemmaModel(str(args.model))
 
-    # WLED auto-detect: --no-wled overrides everything; --wled-port pins a
-    # specific device; otherwise probe /dev/ttyACM* and use the first match.
-    # Mirrors run_gui.py so both entrypoints behave identically.
+    # WLED is opt-in: only opened when --wled-port is given.
     wled: WLEDSerialClient | None = None
-    if not args.no_wled:
-        wled_port = args.wled_port
-        if not wled_port:
-            candidates = sorted(glob.glob("/dev/ttyACM*"))
-            if candidates:
-                wled_port = candidates[0]
-                logging.info("auto-detected WLED port: %s", wled_port)
-        if wled_port:
-            try:
-                wled = WLEDSerialClient(port=wled_port, baud=args.wled_baud)
-            except Exception:  # noqa: BLE001
-                logging.exception(
-                    "WLED client failed to open %s — falling back to HAT-only",
-                    wled_port,
-                )
-                wled = None
-        else:
-            logging.info("no WLED device detected — running in HAT-only mode")
+    if args.wled_port:
+        try:
+            wled = WLEDSerialClient(port=args.wled_port, baud=args.wled_baud)
+        except Exception:  # noqa: BLE001
+            logging.exception(
+                "WLED client failed to open %s — falling back to HAT-only",
+                args.wled_port,
+            )
     hardware = HardwareDevice(wled=wled, on_async_event=_print_async)
     dispatcher = Dispatcher(hardware)
 

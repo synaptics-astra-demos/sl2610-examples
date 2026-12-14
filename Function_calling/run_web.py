@@ -15,7 +15,6 @@ reach the address it prints can use it.
 from __future__ import annotations
 
 import argparse
-import glob
 import logging
 import os
 import sys
@@ -72,9 +71,7 @@ def parse_args() -> argparse.Namespace:
                    help=f"Path to the GGUF model. Default: {DEFAULT_MODEL}")
     p.add_argument("--wled-port",
                    help="USB-CDC port for the Mini Sparkle Motion (e.g. /dev/ttyACM0). "
-                        "If omitted, the first /dev/ttyACM* is auto-detected.")
-    p.add_argument("--no-wled", action="store_true",
-                   help="Disable WLED entirely, even if a /dev/ttyACM* is present.")
+                        "If omitted, the Neopixel ring is not used.")
     p.add_argument("--wled-baud", type=int, default=115200, help="WLED serial baud rate (default 115200)")
     p.add_argument("--voice", choices=("off", "stub", "moonshine"), default="off",
                    help="Also take commands from the board's microphone (default off). 'stub' uses "
@@ -91,17 +88,10 @@ def parse_args() -> argparse.Namespace:
 
 
 def open_wled(args) -> WLEDSerialClient | None:
-    """The WLED ring, from --wled-port or the first /dev/ttyACM*; None if absent or disabled."""
-    if args.no_wled:
-        return None
+    """The WLED ring, only when --wled-port is given; None otherwise."""
     wled_port = args.wled_port
     if not wled_port:
-        candidates = sorted(glob.glob("/dev/ttyACM*"))
-        if not candidates:
-            logging.info("no WLED device detected — running in HAT-only mode")
-            return None
-        wled_port = candidates[0]
-        logging.info("auto-detected WLED port: %s", wled_port)
+        return None
     try:
         return WLEDSerialClient(port=wled_port, baud=args.wled_baud)
     except Exception:  # noqa: BLE001
