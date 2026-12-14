@@ -55,6 +55,9 @@ _PAGE = """<!doctype html>
   .entry.user { border-left: 3px solid #5a9bd4; }
   .entry.result { border-left: 3px solid #6bbf6b; }
   .entry.note { color: #999; font-size: .9em; }
+  #examples { margin: 4px 0 12px; color: #999; font-size: .9em; }
+  #examples[hidden] { display: none; }
+  #examples button { margin: 2px 4px; padding: 3px 10px; border-radius: 999px; font-size: .95em; }
   #voice { display: inline-flex; gap: 8px; align-items: center; padding: 6px 16px; margin: 8px 0; border-radius: 999px;
            background: #1b1b1b; border: 1px solid #444; color: #999; }
   #voice[hidden] { display: none; }
@@ -76,6 +79,7 @@ _PAGE = """<!doctype html>
 <img id="video" alt="" hidden>
 <p id="stats"></p>
 <div id="controls"></div>
+<div id="examples" hidden>Try saying: </div>
 <div id="fields"></div>
 <div id="log"></div>
 </main>
@@ -158,6 +162,18 @@ _PAGE = """<!doctype html>
     controlsBox.appendChild(box);
   }
   CONFIG.controls.forEach(addControl);
+
+  if (CONFIG.examples) {
+    const examplesBox = document.getElementById("examples");
+    CONFIG.examples.phrases.forEach(phrase => {
+      const button = document.createElement("button");
+      button.textContent = phrase;
+      button.onclick = () => send(CONFIG.examples.control, phrase);
+      examplesBox.appendChild(button);
+      inputs.push(button);
+    });
+    examplesBox.hidden = false;
+  }
 
   function connect() {
     video.hidden = false;
@@ -323,6 +339,7 @@ def create_app(
     state: WebState | None = None,
     controls: list[dict] | None = None,
     on_action: Callable[[str, str | None], str | None] | None = None,
+    examples: dict | None = None,
     jpeg_quality: int = 80,
 ) -> Flask:
     """Build the web app.
@@ -332,13 +349,14 @@ def create_app(
     "placeholder"}`` or ``{"kind": "select", "label", "options", "value"}``.
     Using one calls ``on_action(id, value)`` (``value`` is None for a button);
     it returns a message to show, or raises ``ActionError``. Only one action
-    runs at a time.
+    runs at a time. ``examples`` is ``{"control": id of a text control, "phrases": [...]}``:
+    each phrase is shown as a button that sends it to that control.
     """
     app = Flask(__name__)
     viewer = threading.Lock()
     action_lock = threading.Lock()
     state = state or WebState()
-    config = json.dumps({"video": open_stream is not None, "controls": controls or []}).replace("<", "\\u003c")
+    config = json.dumps({"video": open_stream is not None, "controls": controls or [], "examples": examples}).replace("<", "\\u003c")
 
     def mjpeg(stream):
         import cv2

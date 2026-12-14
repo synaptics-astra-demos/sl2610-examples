@@ -56,6 +56,10 @@ DEFAULT_MODEL = (
 MAX_PROMPT_LENGTH = 500
 SPEAK_PROMPT = "Speak to interact"
 
+# Verbatim prompts from the README's "Try saying..." list, one each for lights, buzzer and status.
+EXAMPLES = {"control": "prompt",
+            "phrases": ["Turn the red light on", "Make a beep", "How much memory is free?"]}
+
 CONTROLS = [
     {"id": "prompt", "kind": "text", "label": "Command", "button": "Send",
      "placeholder": "Turn the lights red"},
@@ -190,7 +194,8 @@ def main() -> None:
                 state.set_voice(SPEAK_PROMPT)
                 print(f"voice: listening (--voice={args.voice}).")
 
-        app = create_app("Function Calling", state=state, controls=CONTROLS, on_action=web.on_action)
+        app = create_app("Function Calling", state=state, controls=CONTROLS, on_action=web.on_action,
+                         examples=EXAMPLES)
         serve(app, args.host, args.port)
     finally:
         if voice is not None:
