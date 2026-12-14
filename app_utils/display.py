@@ -106,6 +106,47 @@ def display_resolution() -> tuple[int, int]:
     )
 
 
+# Height of the Synaptics desktop shell's panel. Weston gives a maximized window the screen
+# minus this (800x480 -> 800x450 on the board).
+DESKTOP_PANEL_SIZE = 30
+
+
+def _desktop_panel_edge() -> str | None:
+    """"top"/"bottom"/"left"/"right" if weston.ini enables the desktop shell's panel, else None.
+
+    ``portrait_setup.sh`` turns the shell off (``#shell=``, ``panel-position=none``), which
+    leaves nothing covering the screen.
+    """
+    try:
+        text = WESTON_INI.read_text()
+    except OSError:
+        return None
+    if not re.search(r"^\s*shell\s*=", text, re.MULTILINE):  # commented out or missing: no desktop shell
+        return None
+    match = re.search(r"^\s*panel-position\s*=\s*(\w+)", text, re.MULTILINE)
+    edge = match.group(1).lower() if match else "top"  # weston's default
+    return edge if edge in ("top", "bottom", "left", "right") else None
+
+
+def usable_area() -> tuple[int, int, int, int]:
+    """(x, y, width, height) of the screen not covered by the desktop shell's panel.
+
+    Use this instead of ``display_resolution()`` for a window that must stay fully visible.
+    Equal to the whole display when there is no panel (see ``_desktop_panel_edge``).
+    """
+    width, height = display_resolution()
+    edge = _desktop_panel_edge()
+    if edge == "top":
+        return 0, DESKTOP_PANEL_SIZE, width, height - DESKTOP_PANEL_SIZE
+    if edge == "bottom":
+        return 0, 0, width, height - DESKTOP_PANEL_SIZE
+    if edge == "left":
+        return DESKTOP_PANEL_SIZE, 0, width - DESKTOP_PANEL_SIZE, height
+    if edge == "right":
+        return 0, 0, width - DESKTOP_PANEL_SIZE, height
+    return 0, 0, width, height
+
+
 def is_portrait() -> bool:
     width, height = display_resolution()
     return height > width

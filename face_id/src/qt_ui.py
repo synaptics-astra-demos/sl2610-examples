@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from app_utils.display import display_resolution
+from app_utils.display import usable_area
 from face_id.src.qt_compat import button_style, ensure_utf8_locale, import_qt, resolve_rgb888_format, set_button_icon
 from face_id.src.qt_ui_cards import CardsMixin
 
@@ -34,11 +34,12 @@ class QtEnrollmentUI(CardsMixin):
 
         self.window = self._qt.QWidget()
         self.window.setWindowTitle(window_title)
-        display_width, display_height = display_resolution()
-        portrait = display_height > display_width
+        # Fit the part of the screen the desktop shell's panel doesn't cover.
+        area_x, area_y, area_width, area_height = usable_area()
+        portrait = area_height > area_width
         self.window.setWindowFlags(self._qt.Qt.WindowType.FramelessWindowHint)
-        self.window.setFixedSize(display_width, display_height)
-        self.window.move(0, 0)
+        self.window.setFixedSize(area_width, area_height)
+        self.window.move(area_x, area_y)
         self.window.setStyleSheet("background: #0b1118;")
 
         root = self._qt.QVBoxLayout(self.window)
