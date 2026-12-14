@@ -16,7 +16,7 @@ pyserial>=3.5
 # silero-vad-notorch pulls ONNX Runtime for its VAD backend.
 # Moonshine mode additionally needs tokenizers and soundfile (requests, tqdm and
 # torq-runtime come from the top-level requirements.txt).
-sounddevice>=0.4
-silero-vad-notorch
-tokenizers
-soundfile
+sounddevice==0.5.5
+silero-vad-notorch==6.2.1.1
+tokenizers==0.23.1
+soundfile==0.13.1
