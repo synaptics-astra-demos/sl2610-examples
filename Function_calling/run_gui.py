@@ -163,7 +163,9 @@ def main() -> int:
     if args.fullscreen:
         win.showFullScreen()
     else:
-        win.show()
+        # Maximized, the compositor sizes the window to what the desktop shell's panel leaves
+        # free. A plain show() used the whole display plus the window frame, which ran past the edge.
+        win.showMaximized()
     try:
         return app.exec()
     finally:
