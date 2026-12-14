@@ -32,6 +32,7 @@ except (MissingRequirementsError, IncompatibleVersionError) as e:
 
 import cv2
 import numpy as np
+from PIL import Image
 
 from app_utils.npu import cleanup_npu_after_inference, setup_npu_for_inference
 from app_utils.torq_examples.utils.inference import SimpleVMFBInferenceRunner
@@ -65,9 +66,13 @@ def load_labels(path):
     return {int(k): v for k, v in labels.items()}
 
 
-def classify(runner, bgr_frame, labels):
-    """Return the TOP_K (name, score) guesses for a BGR frame, best first."""
-    rgb = cv2.cvtColor(cv2.resize(bgr_frame, (INPUT_SIZE, INPUT_SIZE)), cv2.COLOR_BGR2RGB)
+def classify(runner, pil_image, labels):
+    """Return the TOP_K (name, score) guesses for a PIL image, best first.
+
+    Preprocessing is the same as run_cli.py (Pillow's default resize to 224x224),
+    so both apps give the same answer for the same picture.
+    """
+    rgb = np.array(pil_image.convert("RGB").resize((INPUT_SIZE, INPUT_SIZE)), dtype=np.uint8)
     input_data = (rgb.astype(np.float32) - 127).astype(np.int8)[np.newaxis]
     raw = runner.infer(input_data)
     scores = ((raw.astype(np.float32) - OUTPUT_BIAS) / OUTPUT_SCALE).flatten()
@@ -96,10 +101,13 @@ def stats_for(guesses, runner):
 
 def classify_stream(args, runner, labels):
     """Classify --image once, then yield (annotated image, stats) for as long as the page is open."""
-    image = cv2.imread(args.image)
-    if image is None:
-        raise FileNotFoundError(f"could not read image: {args.image}")
-    guesses = classify(runner, image, labels)
+    try:
+        pil_image = Image.open(args.image)
+        pil_image.load()
+    except Exception as e:
+        raise FileNotFoundError(f"could not read image {args.image}: {e}") from e
+    guesses = classify(runner, pil_image, labels)
+    image = cv2.cvtColor(np.array(pil_image.convert("RGB")), cv2.COLOR_RGB2BGR)
     annotated = draw_top_guess(image, guesses)
     stats = stats_for(guesses, runner)
     while True:  # the picture never changes; send it again to keep the stream open
