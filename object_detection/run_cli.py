@@ -5,7 +5,8 @@ Standalone Board Object Detection Script (YOLOv8)
 Usage:
     python3 run_cli.py --image image.jpg [--labels labels.json]
     python3 run_cli.py --video input.mp4
-    python3 run_cli.py --camera-device auto --display
+    python3 run_cli.py --display                  # camera, picked automatically
+    python3 run_cli.py --camera-device /dev/video0 --display
     python3 run_cli.py --rtsp-url rtsp://<camera_ip>:<port>/<stream_path>
 """
 import argparse
@@ -48,10 +49,12 @@ def parse_args():
     parser.add_argument("--device", default="torq")
     parser.add_argument("--display", action="store_true", help="Display annotated output")
 
-    source_group = parser.add_mutually_exclusive_group(required=True)
+    # With no source given, the camera is used (--camera-device auto).
+    source_group = parser.add_mutually_exclusive_group()
     source_group.add_argument("--image", help="Path to a single image file")
     source_group.add_argument("--video", help="Path to a video file")
-    source_group.add_argument("--camera-device", help="USB camera device, e.g. /dev/video0, or 'auto'")
+    source_group.add_argument("--camera-device", help="USB camera device, e.g. /dev/video0, or 'auto' "
+                                                      "(default if no other source is given)")
     source_group.add_argument("--rtsp-url", help="RTSP stream URL")
 
     image_group = parser.add_argument_group("Image mode options (--image)")
@@ -83,7 +86,10 @@ def parse_args():
     cam_group.add_argument("--exposure-auto", type=int, help="V4L2 auto exposure")
     cam_group.add_argument("--exposure-absolute", type=int, help="V4L2 absolute exposure time")
 
-    return parser.parse_args()
+    args = parser.parse_args()
+    if not (args.image or args.video or args.camera_device or args.rtsp_url):
+        args.camera_device = "auto"
+    return args
 
 
 def run_image_mode(args, runner, labels):

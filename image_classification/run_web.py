@@ -2,15 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright © 2026 Synaptics Incorporated.
 
-"""MobileNetV2 image classification on the board's camera, viewed in a web browser.
+"""MobileNetV2 image classification of an image file, viewed in a web browser.
 
-The page only displays the result: the camera picture with the top guess on it,
-and the top five guesses with their scores underneath.
+The page only displays the result: the image with the top guess on it, and the
+top five guesses with their scores underneath.
 
 Usage:
-    python3 run_web.py
-    python3 run_web.py --camera-device /dev/video0 --port 8080
     python3 run_web.py --image ../samples/dog_bike_car.jpg
+    python3 run_web.py --image photo.jpg --port 8080
 """
 import argparse
 import json
@@ -34,7 +33,6 @@ except (MissingRequirementsError, IncompatibleVersionError) as e:
 import cv2
 import numpy as np
 
-from app_utils.camera import Camera, rotate_frame
 from app_utils.npu import cleanup_npu_after_inference, setup_npu_for_inference
 from app_utils.torq_examples.utils.inference import SimpleVMFBInferenceRunner
 from app_utils.web import create_app, serve
@@ -51,14 +49,7 @@ def parse_args():
     parser.add_argument("--model", default="../models/Synaptics/mobilenet_v2-int8-torq/MobileNetv2_int8.vmfb")
     parser.add_argument("--labels", default="../models/Synaptics/mobilenet_v2-int8-torq/labels.json")
     parser.add_argument("--device", default="torq")
-    parser.add_argument("--image", help="Classify this image file instead of the camera")
-    parser.add_argument("--camera-device", default="auto", help="Camera device, e.g. /dev/video0 (default: %(default)s)")
-    parser.add_argument("--camera-width", type=int, default=640)
-    parser.add_argument("--camera-height", type=int, default=480)
-    parser.add_argument("--camera-fps", type=int, default=30)
-    parser.add_argument("--rotate", type=int, choices=[0, 90, 180, 270], default=0,
-                        help="Rotate camera feed (degrees clockwise, default: %(default)s)")
-    parser.add_argument("--flip", action="store_true", help="Flip video frames vertically")
+    parser.add_argument("--image", required=True, help="Path to the image file to classify")
     parser.add_argument("--host", nargs="?", const="auto",
                         help="Also listen on the board's network address, or on HOST if given (default: localhost only)")
     parser.add_argument("--port", type=int, default=8080)
@@ -96,53 +87,31 @@ def draw_top_guess(frame, guesses):
     return frame
 
 
-def stats_for(guesses, runner, fps=None):
-    stats = {}
-    if fps is not None:
-        stats["FPS"] = f"{fps:.1f}"
-    stats["NPU"] = f"{runner.infer_time_ms:.1f} ms"
+def stats_for(guesses, runner):
+    stats = {"NPU": f"{runner.infer_time_ms:.1f} ms"}
     for rank, (name, score) in enumerate(guesses, 1):
         stats[f"#{rank}"] = f"{name.split(',')[0]} ({score:.2f})"
     return stats
 
 
 def classify_stream(args, runner, labels):
-    """Yield (annotated frame, stats) from the camera, or from --image, until closed."""
-    if args.image:
-        image = cv2.imread(args.image)
-        if image is None:
-            raise FileNotFoundError(f"could not read image: {args.image}")
-        guesses = classify(runner, image, labels)
-        annotated = draw_top_guess(image, guesses)
-        stats = stats_for(guesses, runner)
-        while True:  # the picture never changes; send it again to keep the stream open
-            yield annotated, stats
-            time.sleep(0.5)
-
-    with Camera(args.camera_device, width=args.camera_width, height=args.camera_height,
-                fps=args.camera_fps) as camera:
-        last = time.monotonic()
-        fps = 0.0
-        for frame in camera.stream():
-            frame = rotate_frame(frame, args.rotate)
-            if args.flip:
-                frame = cv2.flip(frame, 0)
-            guesses = classify(runner, frame, labels)
-
-            # The camera stream can repeat a frame; don't run faster than it.
-            time.sleep(max(0.0, 1.0 / args.camera_fps - (time.monotonic() - last)))
-            now = time.monotonic()
-            fps = 0.9 * fps + 0.1 / (now - last) if fps else 1.0 / (now - last)
-            last = now
-
-            yield draw_top_guess(frame, guesses), stats_for(guesses, runner, fps)
+    """Classify --image once, then yield (annotated image, stats) for as long as the page is open."""
+    image = cv2.imread(args.image)
+    if image is None:
+        raise FileNotFoundError(f"could not read image: {args.image}")
+    guesses = classify(runner, image, labels)
+    annotated = draw_top_guess(image, guesses)
+    stats = stats_for(guesses, runner)
+    while True:  # the picture never changes; send it again to keep the stream open
+        yield annotated, stats
+        time.sleep(0.5)
 
 
 def main():
     args = parse_args()
-    for path in (args.model, args.labels):
+    for path in (args.model, args.labels, args.image):
         if not os.path.exists(path):
-            sys.exit(f"File not found: {path}. Run: python setup_demo.py")
+            sys.exit(f"File not found: {path}. For the model files, run: python setup_demo.py")
     setup_npu_for_inference()
     try:
         runner = SimpleVMFBInferenceRunner(

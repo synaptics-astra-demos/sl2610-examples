@@ -57,16 +57,17 @@ python3 run_cli.py --image ../samples/dog_bike_car.jpg
 
 ### Run the object detection on USB camera input or video file
 
-`run_cli.py` also supports video file, USB camera, and RTSP input, with live display and JSON results output. Exactly one input source flag (`--image`, `--video`, `--camera-device`, or `--rtsp-url`) is required.
+`run_cli.py` also supports video file, USB camera, and RTSP input, with live display and JSON results output. Choose at most one input source flag (`--image`, `--video`, `--camera-device`, or `--rtsp-url`). If you give none, it uses the USB camera, found automatically (`--camera-device auto`).
 
 #### Run with USB camera input
 
 To check available cameras, run the command `v4l2-ctl --list-devices` 
 
-For `--camera-device`, select a video device such as `/dev/video0`, or `auto`.
+`--camera-device` defaults to `auto`, which picks the first camera found, so you don't need to pass it. To use a specific camera, select a video device such as `/dev/video0`.
 
 ```bash
-python3 run_cli.py --camera-device auto
+python3 run_cli.py
+python3 run_cli.py --camera-device /dev/video0
 ```
 
 ### Run it in a web browser
@@ -76,6 +77,8 @@ View the board's camera with detections from a computer connected over USB:
 ```bash
 python3 run_web.py
 ```
+
+The camera is found automatically. To use a specific one, add `--camera-device /dev/video0`.
 
 On your computer, forward the port and open the page in a browser:
 
@@ -92,7 +95,6 @@ Optionally, you can pass the model, labels, and device.
 ```bash
 python3 run_cli.py \
   --model ../models/Synaptics/yolov8-od-nano-320-int8-torq/yolo_od.vmfb \
-  --camera-device auto \
   --labels labels.json \
   --device torq
 ```
@@ -177,8 +179,7 @@ OUT_ZP = -108
 
 ```bash
   python3 run_cli.py \
-  --model ../models/yolov_8n_2.0.0_npu.vmfb \
-  --camera-device auto \
+  --model ../models/yolov_8n_2.0.0_npu.vmfb
 ```
 
 ## Expected Output

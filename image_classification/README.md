@@ -61,13 +61,13 @@ Optionally you can also set the following configurations:
 
 ## Run it in a web browser
 
-View what the camera sees, with the model's top guess drawn on it and the top five guesses with their scores underneath, from a computer connected over USB:
+Classify an image file and view the result from a computer connected over USB, with no display on the board. The page shows the image with the model's top guess drawn on it, and the top five guesses with their scores underneath:
 
 ```bash
-python3 run_web.py
+python3 run_web.py --image ../samples/dog_bike_car.jpg
 ```
 
-To classify one picture instead of the camera, pass `--image ../samples/dog_bike_car.jpg`. The page only displays results. Camera options are `--camera-device`, `--rotate` and `--flip`.
+`--image` is required, as with `run_cli.py`. The page only displays the result.
 
 On your computer, forward the port and open the page in a browser:
 
@@ -75,7 +75,7 @@ On your computer, forward the port and open the page in a browser:
 adb forward tcp:8080 tcp:8080
 ```
 
-Then go to `http://localhost:8080`. The server listens only on the board's `localhost`, which is what `adb forward` connects to, so the page isn't reachable from the network. To also reach it at the board's own IP address, run it with `--host`; it finds the address and prints it. `--host <address>` listens on a specific address instead. There is no password, so anyone who can reach that address can watch the camera. One browser can view at a time.
+Then go to `http://localhost:8080`. The server listens only on the board's `localhost`, which is what `adb forward` connects to, so the page isn't reachable from the network. To also reach it at the board's own IP address, run it with `--host`; it finds the address and prints it. `--host <address>` listens on a specific address instead. There is no password, so anyone who can reach that address can see the image and result. One browser can view at a time.
 
 ## Expected Output
 
