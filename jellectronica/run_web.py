@@ -559,7 +559,8 @@ def main():
                          metavar="URL", help="Use a YouTube livestream instead of --video "
                          "(defaults to the Monterey Bay Aquarium jelly cam if URL is omitted)")
     parser.add_argument("--model", default="../models/Synaptics/yolov8-od-nano-jellyfish-int8-torq/moon320_int8.vmfb", help="Model path (.vmfb for NPU, .onnx for CPU)")
-    parser.add_argument("--host", help="Address to listen on (default: localhost and the USB network link)")
+    parser.add_argument("--host", nargs="?", const="auto",
+                        help="Also listen on the board's network address, or on HOST if given (default: localhost only)")
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--audio-driver", type=str, default=None, help="Audio driver (alsa, auto)")
     parser.add_argument("--alsa-device", type=str, default=None, help="ALSA device (e.g. hw:0,0)")

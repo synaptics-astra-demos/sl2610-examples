@@ -71,7 +71,8 @@ def parse_args():
     parser.add_argument("--camera-device", default="auto", help="Camera device, e.g. /dev/video0, or 'auto' to pick the first camera found (default: %(default)s)")
     parser.add_argument("--rotate", type=int, choices=[0, 90, 180, 270], default=0, help="Rotate the camera feed (degrees clockwise, default: %(default)s)")
     parser.add_argument("--no-refresh", action="store_true", help="Skip the model freshness check (offline runs)")
-    parser.add_argument("--host", help="Address to listen on (default: localhost and the USB network link)")
+    parser.add_argument("--host", nargs="?", const="auto",
+                        help="Also listen on the board's network address, or on HOST if given (default: localhost only)")
     parser.add_argument("--port", type=int, default=8080)
     return parser.parse_args()
 

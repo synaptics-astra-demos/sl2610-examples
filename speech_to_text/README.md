@@ -25,7 +25,7 @@ Additionally, code is used from `../utils/` (including `utils/moonshine/` for th
 
 This example is compatible with the following hardware:
 - Astra Machina SL2610 Dev Kit
-- Synaptics Coralboard
+- Synaptics Coralboard SL
 
 Machina Dev Kit
 - For setup instructions, see the [Setting up the hardware guide](https://synaptics-astra.github.io/doc/v/latest/quickstart/hw_setup.html)

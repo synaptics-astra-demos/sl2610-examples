@@ -79,7 +79,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--moonshine-dir", type=Path,
                    help="Directory holding Moonshine VMFB artifacts. Defaults to "
                         "<repo>/models/Synaptics/moonshine-tiny-bf16-torq/ when --voice=moonshine.")
-    p.add_argument("--host", help="Address to listen on (default: localhost and the USB network link)")
+    p.add_argument("--host", nargs="?", const="auto",
+                   help="Also listen on the board's network address, or on HOST if given (default: localhost only)")
     p.add_argument("--port", type=int, default=8080)
     return p.parse_args()
 

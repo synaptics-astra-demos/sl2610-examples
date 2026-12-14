@@ -64,6 +64,6 @@ first.
 
 The shared server behind every example's `run_web.py`. An app gives it a generator of `(BGR frame, stats)` for video, and
 can add text fields and a log (`WebState`), plus buttons, text boxes and drop-downs (`controls`) whose use calls
-`on_action(id, value)`. `serve()` listens on `localhost` and the board's USB network link, port 8080 by default, with no
+`on_action(id, value)`. `serve()` listens only on `localhost` (reached with `adb forward`), port 8080 by default; `host="auto"` also listens on the board's own address. There is no
 password; one browser can view the video at a time. The video generator runs only while a browser is watching.
 Text-only apps (gemma_translate, function_calling) pass no video.

@@ -32,9 +32,6 @@ from werkzeug.serving import WSGIRequestHandler, make_server
 
 logger = logging.getLogger(__name__)
 
-# Network interfaces the board creates for its USB link.
-USB_INTERFACE_PREFIXES = ("usb", "rndis", "ncm")
-
 _PAGE = """<!doctype html>
 <html lang="en">
 <head>
@@ -376,25 +373,35 @@ def create_app(
     return app
 
 
-def usb_addresses() -> list[str]:
-    """IPv4 addresses of the board's USB network interfaces (Linux only)."""
-    try:
-        import fcntl
-    except ImportError:
-        return []
+def board_address() -> str | None:
+    """The board's own IPv4 address on the network it reaches others through, or None.
 
-    addresses = []
+    Uses the address of the default route; with no default route (a bare USB
+    link), the first address found on any non-loopback interface (Linux only).
+    """
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        try:
+            sock.connect(("192.0.2.1", 9))  # UDP connect sends nothing; it only picks a route
+            address = sock.getsockname()[0]
+            if address != "0.0.0.0":
+                return address
+        except OSError:
+            pass
+
+        try:
+            import fcntl
+        except ImportError:
+            return None
         for _, name in socket.if_nameindex():
-            if not name.startswith(USB_INTERFACE_PREFIXES):
+            if name == "lo":
                 continue
             try:
                 # SIOCGIFADDR: the interface's IPv4 address is at bytes 20-24.
                 reply = fcntl.ioctl(sock.fileno(), 0x8915, struct.pack("256s", name.encode()[:15]))
             except OSError:
                 continue  # interface has no address
-            addresses.append(socket.inet_ntoa(reply[20:24]))
-    return addresses
+            return socket.inet_ntoa(reply[20:24])
+    return None
 
 
 class _RequestHandler(WSGIRequestHandler):
@@ -407,17 +414,20 @@ class _RequestHandler(WSGIRequestHandler):
 def serve(app: Flask, host: str | None = None, port: int = 8080) -> None:
     """Serve ``app`` until Ctrl+C.
 
-    Without ``host``, listen only on localhost (for ``adb forward``) and the
-    USB network link, so the page isn't exposed on Wi-Fi or Ethernet.
+    Without ``host``, listen only on localhost, which is what ``adb forward``
+    connects to, so the page isn't exposed to the network. ``host="auto"``
+    also listens on the board's own address; any other ``host`` is used as given.
     """
-    if host:
+    if host == "auto":
+        address = board_address()
+        if address is None:
+            print("Could not find the board's IP address; listening on localhost only. "
+                  "Pass --host <board-ip> to choose one.")
+        hosts = ["127.0.0.1", *([address] if address else [])]
+    elif host:
         hosts = [host]
     else:
-        usb = usb_addresses()
-        hosts = ["127.0.0.1", *usb]
-        if not usb:
-            print("No USB network interface found; listening on localhost only. "
-                  "Use `adb forward`, or pass --host <board-ip>.")
+        hosts = ["127.0.0.1"]
 
     servers = [make_server(h, port, app, threaded=True, request_handler=_RequestHandler) for h in hosts]
     for server in servers:

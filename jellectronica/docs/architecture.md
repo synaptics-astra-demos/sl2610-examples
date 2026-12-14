@@ -143,5 +143,5 @@ When a tracked jellyfish moves from one cell to another, the corresponding note 
 ### Web Mode (`run_web.py`)
 - Headless: annotates frames with OpenCV and hands them to the shared web server (`app_utils/web.py`), which JPEG-encodes and streams them as MJPEG
 - The page at `:8080` also lists the notes played and the AI accompaniment notes, and shows the jellyfish count and FPS
-- Listens only on `localhost` and the USB network link unless `--host` is given
+- Listens only on the board's `localhost` (reached with `adb forward`) unless `--host` is given
 - The browser is a **passive monitor** — all computation is on-device

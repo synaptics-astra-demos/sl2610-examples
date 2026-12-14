@@ -17,7 +17,7 @@ This repository provides AI example applications for the **Synaptics Astra SL261
 The Torq compiler is based on the MLIR framework and IREE runtime. The examples use the Torq compiler to optimize models to run efficiently on the Torq NPU. [Torq Documentation](https://synaptics-torq.github.io/torq-compiler/v/latest) 
     
 Tested Torq compiler & runtime in this release: 
-- [Synaptics Torq v2.3.0](https://github.com/synaptics-torq/torq-compiler/releases/tag/v2.3.0) 
+- [Synaptics Torq v2.3.2](https://github.com/synaptics-torq/torq-compiler/releases/tag/v2.3.2) 
 
 ## Setting up your hardware
 
@@ -32,11 +32,11 @@ Tested Torq compiler & runtime in this release:
 
 The applications in this repository were tested with the following version of the Astra SDK (Yocto-Project Linux):
 
-**Coralboard Google I/O Edition & Machina SL2610** (boots from eMMC)
+**Coralboard Google I/O Edition (boots from eMMC)
 - **scarthgap_6.12_v2.5.0** - [Relases Page](https://github.com/synaptics-astra/sdk/releases/tag/scarthgap_6.12_v2.5.0)
 
-**Coralboard SL** (boots from SD Card)
-- **scarthgap_6.12_v2.6.1** - [Releases Page](https://github.com/synaptics-astra/sdk/releases/tag/scarthgap_6.12_v2.6.1)
+**Coralboard SL** (boots from SD Card) & **Machina SL2610** (boots from eMMC)
+- **scarthgap_6.12_v2.7.0** - [Releases Page](https://github.com/synaptics-astra/sdk/releases/tag/scarthgap_6.12_v2.7.0)
 
 
 From the appropriate release page, locate the Out of Box Experience (OOBE) Image for your board and follow the update guide. 

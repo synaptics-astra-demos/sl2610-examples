@@ -6,7 +6,7 @@ This guide describes how to run the YOLOv8n object detection on the **Synaptics 
 
 This example is compatible with the following hardware:
 - Astra Machina SL2610 Dev Kit
-- Synaptics Coralboard
+- Synaptics Coralboard SL
 
 Machina Dev Kit
 - For setup instructions, see the [Setting up the hardware guide](https://synaptics-astra.github.io/doc/v/latest/quickstart/hw_setup.html)
@@ -83,7 +83,7 @@ On your computer, forward the port and open the page in a browser:
 adb forward tcp:8080 tcp:8080
 ```
 
-Then go to `http://localhost:8080`. The server always listens on the board's `localhost`, which is what `adb forward` connects to. If the board also has a USB network link, it listens there too, and prints that address. It does not listen on Wi-Fi or Ethernet unless you pass `--host <board-ip>`. There is no password, so anyone who can reach that address can watch the camera. One browser can view at a time.
+Then go to `http://localhost:8080`. The server listens only on the board's `localhost`, which is what `adb forward` connects to, so the page isn't reachable from the network. To also reach it at the board's own IP address, run it with `--host`; it finds the address and prints it. `--host <address>` listens on a specific address instead. There is no password, so anyone who can reach that address can watch the camera. One browser can view at a time.
 
 ### Options
 

@@ -16,7 +16,7 @@ a committed-prefix incremental decoder gives a live preview.
 
 This example is compatible with the following hardware:
 - Astra Machina SL2610 Dev Kit
-- Synaptics Coralboard
+- Synaptics Coralboard SL
 
 Machina Dev Kit
 - For setup instructions, see the [Setting up the hardware guide](https://synaptics-astra.github.io/doc/v/latest/quickstart/hw_setup.html)

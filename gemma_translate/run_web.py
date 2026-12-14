@@ -55,7 +55,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--voice", action="store_true",
                         help="Also translate what the board's microphone hears.")
     parser.add_argument("--hide-stats", action="store_true", help="Do not show STT/LLM inference stats.")
-    parser.add_argument("--host", help="Address to listen on (default: localhost and the USB network link)")
+    parser.add_argument("--host", nargs="?", const="auto",
+                        help="Also listen on the board's network address, or on HOST if given (default: localhost only)")
     parser.add_argument("--port", type=int, default=8080)
     return parser.parse_args()
 

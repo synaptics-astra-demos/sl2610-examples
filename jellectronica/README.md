@@ -88,7 +88,7 @@ On your computer, forward the port and open the page in a browser:
 adb forward tcp:8080 tcp:8080
 ```
 
-Then go to `http://localhost:8080`. The server always listens on the board's `localhost`, which is what `adb forward` connects to. If the board also has a USB network link, it listens there too, and prints that address. It does not listen on Wi-Fi or Ethernet unless you pass `--host <board-ip>`. There is no password, so anyone who can reach that address can watch the video. One browser can view at a time.
+Then go to `http://localhost:8080`. The server listens only on the board's `localhost`, which is what `adb forward` connects to, so the page isn't reachable from the network. To also reach it at the board's own IP address, run it with `--host`; it finds the address and prints it. `--host <address>` listens on a specific address instead. There is no password, so anyone who can reach that address can watch the video. One browser can view at a time.
 
 The page shows the annotated video, the notes played, the AI accompaniment notes, the jellyfish count and the frame rate.
 
@@ -289,7 +289,7 @@ Jellyfish video content included in this project is provided courtesy of the Mon
 
 ## Credits
 
-- **Jellectronica Coralboard Native Edition**: [jellectronica-coral](https://github.com/raphdixon/jellectronica-coral) by Raphael Dixon
+- **Jellectronica Original Coralboard-Native Version**: [jellectronica-coral](https://github.com/raphdixon/jellectronica-coral) by Raphael Dixon
 - **Jellyfish Detection Model**: [seaphony-ml](https://github.com/patrickdmiller/seaphony-ml) by Patrick Miller
 - **Live Stream**: [Monterey Bay Aquarium](https://www.youtube.com/watch?v=7N9-FODmuBA) Moon Jelly Cam
 - **MelodyRNN Weights**: [Magenta](https://magenta.tensorflow.org/) basic_rnn checkpoint by Google Brain

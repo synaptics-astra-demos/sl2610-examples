@@ -55,12 +55,13 @@ CONTROLS = [
 def parse_web_args():
     """Split this script's options from the ones face_id.src.infer understands."""
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument("--host", help="Address to listen on (default: localhost and the USB network link)")
+    parser.add_argument("--host", nargs="?", const="auto",
+                        help="Also listen on the board's network address, or on HOST if given (default: localhost only)")
     parser.add_argument("--port", type=int, default=8080)
     web_args, rest = parser.parse_known_args()
     if any(flag in rest for flag in ("-h", "--help")):
         print("Web options (all other options are shared with run_gui.py):\n"
-              "  --host HOST   Address to listen on (default: localhost and the USB network link)\n"
+              "  --host [HOST] Also listen on the board's network address, or on HOST (default: localhost only)\n"
               "  --port PORT   Port to listen on (default: 8080)\n")
     args = infer.parse_args(rest)
     if args.image or args.enroll or args.remove or args.remove_all:
