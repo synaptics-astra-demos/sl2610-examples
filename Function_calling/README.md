@@ -220,7 +220,7 @@ Send commands from a browser on a computer connected over USB, with no display o
 python3 run_web.py
 ```
 
-Type a command and press **Send**. Each turn is listed with the tool calls it made and how long it took. Add `--voice moonshine` to also take commands from the board's microphone. It takes the same `--model`, `--wled-port`, `--no-wled`, `--voice` and `--mic` options as `run_cli.py`, plus `--host` and `--port`.
+Type a command and press **Send**. Each turn is listed with the tool calls it made and how long it took. Add `--voice moonshine` to also take commands from the board's microphone. While it is listening, the page shows a microphone icon and "Speak to interact"; the icon dims while it works on a command. It takes the same `--model`, `--wled-port`, `--no-wled`, `--voice` and `--mic` options as `run_cli.py`, plus `--host` and `--port`.
 
 On your computer, forward the port and open the page in a browser:
 

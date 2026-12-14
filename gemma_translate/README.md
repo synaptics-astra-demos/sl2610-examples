@@ -118,7 +118,7 @@ Translate from a browser on a computer connected over USB, with no display on th
 python3 run_web.py
 ```
 
-Pick the target language, type a phrase and press **Translate**; the translation appears as the model writes it. Add `--voice` to also translate what the board's microphone hears (`--audio-device` selects the microphone). It takes the same model options as `run_cli.py`, plus `--host` and `--port`.
+Pick the target language, type a phrase and press **Translate**; the translation appears as the model writes it. Add `--voice` to also translate what the board's microphone hears (`--audio-device` selects the microphone). While it is listening, the page shows a microphone icon and "Speak to interact"; the icon dims while it translates. It takes the same model options as `run_cli.py`, plus `--host` and `--port`.
 
 On your computer, forward the port and open the page in a browser:
 

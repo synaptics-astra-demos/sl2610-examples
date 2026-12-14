@@ -54,6 +54,7 @@ DEFAULT_MODEL = (
     / "../models" / "functiongemma-physical-ai-v10-Q5_K_M.gguf"
 )
 MAX_PROMPT_LENGTH = 500
+SPEAK_PROMPT = "Speak to interact"
 
 CONTROLS = [
     {"id": "prompt", "kind": "text", "label": "Command", "button": "Send",
@@ -143,11 +144,14 @@ class FunctionCallingWeb:
         if not text:
             return
         self.state.add_log("user", f"(voice) {text}")
+        self.state.set_voice("Working...", active=False)
         try:
             self.run_turn(text)
         except Exception as exc:
             logging.exception("Voice command failed")
             self.state.add_log("note", f"Error: {exc}")
+        finally:
+            self.state.set_voice(SPEAK_PROMPT)
 
 
 def main() -> None:
@@ -183,6 +187,7 @@ def main() -> None:
                       "Continuing with the page only.")
             else:
                 voice.start()
+                state.set_voice(SPEAK_PROMPT)
                 print(f"voice: listening (--voice={args.voice}).")
 
         app = create_app("Function Calling", state=state, controls=CONTROLS, on_action=web.on_action)
@@ -190,6 +195,7 @@ def main() -> None:
     finally:
         if voice is not None:
             voice.stop()
+            state.set_voice(None)
         dispatcher.cleanup()
         hardware.cleanup()
 

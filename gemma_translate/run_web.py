@@ -47,6 +47,7 @@ from gemma_translate.run_cli import (
 logger = logging.getLogger(__name__)
 
 MAX_PHRASE_LENGTH = 1000
+SPEAK_PROMPT = "Speak to interact"
 
 
 def parse_args() -> argparse.Namespace:
@@ -145,12 +146,14 @@ class TranslateWeb:
         try:
             with recognizer:
                 while not self._stop.is_set():
+                    self.state.set_voice(SPEAK_PROMPT)
                     transcript = recognizer.listen_once(stop_event=self._stop)
                     if transcript is None:
                         break
                     accepted, _reason = transcript_is_accepted(transcript, min_words=self.args.min_words)
                     if not accepted:
                         continue
+                    self.state.set_voice("Translating...", active=False)
                     try:
                         self.translate(transcript.text.strip())
                     except Exception as exc:
@@ -161,6 +164,8 @@ class TranslateWeb:
         except Exception as exc:
             logger.exception("Microphone failed")
             self.state.set_error(f"Microphone stopped: {exc}")
+        finally:
+            self.state.set_voice(None)  # no longer listening
 
     def stop_voice(self) -> None:
         self._stop.set()

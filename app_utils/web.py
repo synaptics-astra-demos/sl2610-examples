@@ -55,12 +55,24 @@ _PAGE = """<!doctype html>
   .entry.user { border-left: 3px solid #5a9bd4; }
   .entry.result { border-left: 3px solid #6bbf6b; }
   .entry.note { color: #999; font-size: .9em; }
+  #voice { display: inline-flex; gap: 8px; align-items: center; padding: 6px 16px; margin: 8px 0; border-radius: 999px;
+           background: #1b1b1b; border: 1px solid #444; color: #999; }
+  #voice[hidden] { display: none; }
+  #voice.active { color: #6bbf6b; border-color: #6bbf6b; animation: listening 1.8s ease-in-out infinite; }
+  @keyframes listening { 50% { box-shadow: 0 0 0 6px rgba(107, 191, 107, .18); } }
 </style>
 </head>
 <body>
 <main>
 <h1>__TITLE__</h1>
 <p id="message">Connecting...</p>
+<div id="voice" hidden>
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"
+       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/><path d="M8 22h8"/>
+  </svg>
+  <span></span>
+</div>
 <img id="video" alt="" hidden>
 <p id="stats"></p>
 <div id="controls"></div>
@@ -75,6 +87,7 @@ _PAGE = """<!doctype html>
   const controlsBox = document.getElementById("controls");
   const fieldsBox = document.getElementById("fields");
   const logBox = document.getElementById("log");
+  const voiceBox = document.getElementById("voice");
   const inputs = [];
   let live = !CONFIG.video;
   let pending = false;
@@ -166,6 +179,11 @@ _PAGE = """<!doctype html>
   }
 
   function render(status) {
+    voiceBox.hidden = !status.voice;
+    if (status.voice) {
+      voiceBox.querySelector("span").textContent = status.voice.text;
+      voiceBox.classList.toggle("active", status.voice.active);
+    }
     fieldsBox.replaceChildren(...status.fields.map(([name, text]) => {
       const box = document.createElement("div");
       box.className = "field";
@@ -216,6 +234,7 @@ class WebState:
         self._message = ""
         self._fields: dict[str, str] = {}
         self._log: list[dict] = []
+        self._voice: dict | None = None
 
     def set_stats(self, stats: dict) -> None:
         with self._lock:
@@ -238,6 +257,14 @@ class WebState:
             else:
                 self._fields.pop(name, None)
 
+    def set_voice(self, text: str | None, active: bool = True) -> None:
+        """Show a microphone indicator with ``text`` (e.g. "Speak to interact"); None hides it.
+
+        ``active`` means the app is listening now; False dims it while the app is busy.
+        """
+        with self._lock:
+            self._voice = {"text": text, "active": active} if text else None
+
     def add_log(self, kind: str, text: str) -> None:
         """Add a log entry, newest first. ``kind``: "user", "result" or "note"."""
         with self._lock:
@@ -257,6 +284,7 @@ class WebState:
                 "message": self._message,
                 "fields": list(self._fields.items()),
                 "log": list(self._log),
+                "voice": self._voice,
             }
 
 
