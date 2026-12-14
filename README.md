@@ -143,8 +143,8 @@ Installer scripts are provided:
 | Script | Type | Description | Require Reboot? | 
 |--------|--------|-------------|------|
 | `install_portaudio.sh` | Required | Install PortAudio shared libraries for microphone demos | No | 
-| `portrait_setup.sh` | Optional | Configure portrait display orientation (recommended if you connect a MIPI DSI display)| No | 
-| `landscape_setup.sh` | Optional | Return the display to landscape orientation (undoes `portrait_setup.sh`) | No | 
+| `portrait_setup.sh` | Optional | Configure portrait display orientation for the MIPI DSI display (`DSI-1`); other outputs in `weston.ini`, such as `DPI-1`, are left alone (recommended if you connect a MIPI DSI display)| No | 
+| `landscape_setup.sh` | Optional | Return the display to the default landscape configuration (undoes `portrait_setup.sh`) | No | 
 | `patch_usb_cdc.sh` | Optional | Install USB CDC/serial modules (For Neopixel controller support) | Yes | 
 
 `setup_demos.sh` already runs `install_portaudio.sh`. Run the optional scripts one at a time:
@@ -159,7 +159,7 @@ To switch the display back to landscape after running `portrait_setup.sh`:
 ```bash
 ./setup/landscape_setup.sh
 ```
-Both display scripts restart the display server and set `ORIENTATION`, `DISPLAY_WIDTH` and `DISPLAY_HEIGHT` in `/etc/profile`, so open a new terminal (or reboot) before launching an app.
+Both display scripts restart the display server. `portrait_setup.sh` adds a rotation for the `DSI-1` output to `weston.ini` and sets `ORIENTATION`, `DISPLAY_WIDTH` and `DISPLAY_HEIGHT` in `/etc/profile`; `landscape_setup.sh` removes what it added, restoring the default. Open a new terminal (or reboot) before launching an app.
 
 Apps set the display environment variables themselves. For the screen size they use, in order: `DISPLAY_WIDTH`/`DISPLAY_HEIGHT`, `ORIENTATION`, the rotation in `/etc/xdg/weston/weston.ini`, and otherwise 800x480 landscape.
 

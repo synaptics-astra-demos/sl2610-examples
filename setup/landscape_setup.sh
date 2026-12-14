@@ -30,22 +30,29 @@ sed -i 's|^#img-panel=|img-panel=|'                        "$DEST"
 sed -i 's|^#custom-image=|custom-image=|'                  "$DEST"
 sed -i 's|^#binding-modifier=|binding-modifier=|'          "$DEST"
 
-# [output]: remove portrait rotation
-sed -i '/^transform=rotate-270/d' "$DEST"
+# [output]: remove the DSI display's [output] section (added by portrait_setup.sh), back to the default.
+# Other outputs, such as the DPI-1 section, are copied through unchanged.
+OUTPUT="DSI-1"
+AWK_FILE="$(cd "$(dirname "$0")" && pwd)/weston_output.awk"
+[[ -f "$AWK_FILE" ]] || { echo "ERROR: $AWK_FILE not found"; exit 1; }
+if ! grep -qs '^connected' /sys/class/drm/card*-"$OUTPUT"/status; then
+    echo "WARNING: no connected $OUTPUT display found, so Weston will ignore this setting."
+    echo "         Connected outputs: $(for s in /sys/class/drm/card*-*/status; do grep -qs '^connected' "$s" && basename "$(dirname "$s")"; done | sed 's/^card[0-9]*-//' | tr '\n' ' ')"
+fi
+NEW="${DEST}.new"
+awk -v action=landscape -v output="$OUTPUT" -f "$AWK_FILE" "$DEST" > "$NEW"
+chmod 644 "$NEW"
+mv "$NEW" "$DEST"
 
 echo "Patched $DEST with landscape settings"
 
-# Environment variables for apps
+# Environment variables for apps: remove the ones portrait_setup.sh added. The apps detect
+# landscape on their own, and the image's /etc/profile does not set these by default.
 sed -i '/^export ORIENTATION=/d'      /etc/profile
 sed -i '/^export DISPLAY_WIDTH=/d'    /etc/profile
 sed -i '/^export DISPLAY_HEIGHT=/d'   /etc/profile
 sed -i '/^export XDG_RUNTIME_DIR=/d'  /etc/profile
 sed -i '/^export WAYLAND_DISPLAY=/d'  /etc/profile
-echo 'export ORIENTATION=landscape'            >> /etc/profile
-echo 'export DISPLAY_WIDTH=800'                 >> /etc/profile
-echo 'export DISPLAY_HEIGHT=480'                >> /etc/profile
-echo 'export XDG_RUNTIME_DIR=/var/run/user/0'  >> /etc/profile
-echo 'export WAYLAND_DISPLAY=wayland-1'        >> /etc/profile
 echo "Updated /etc/profile"
 
 systemctl restart weston
