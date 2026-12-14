@@ -93,10 +93,15 @@ class VoicePipeline:
         return self._thread is not None and self._thread.is_alive()
 
     def _run(self) -> None:
-        if self._use_recognizer:
-            self._run_recognizer()
-        else:
-            self._run_stub()
+        from app_utils.audio_devices import AudioInputError
+
+        try:
+            if self._use_recognizer:
+                self._run_recognizer()
+            else:
+                self._run_stub()
+        except AudioInputError as e:
+            logger.error("voice input unavailable: %s", e)
 
     def _run_recognizer(self) -> None:
         """Full Moonshine pipeline via app_utils.speech.SpeechRecognizer."""
@@ -199,23 +204,6 @@ class VoicePipeline:
         logger.info("voice pipeline thread exiting")
 
 
-def _coerce_mic_device(raw: str | int | None) -> int | str | None:
-    """Sounddevice accepts either a device index (int) or a substring (str).
-    CLI args arrive as strings; coerce numeric strings to int so e.g.
-    --mic 0 selects device index 0, while --mic hw:0,0 stays as a name."""
-    if raw is None:
-        return None
-    if isinstance(raw, int):
-        return raw
-    raw = raw.strip()
-    if not raw:
-        return None
-    try:
-        return int(raw)
-    except ValueError:
-        return raw
-
-
 def make_voice_pipeline(
     on_text: Callable[[str], None],
     mode: VoiceMode = "off",
@@ -230,6 +218,7 @@ def make_voice_pipeline(
             finalised utterance.
         mode: "off" | "stub" | "moonshine".
         mic_device: optional sounddevice selector (index or name substring).
+            Default: a USB microphone, then the PDM microphones.
         moonshine_dir: optional path to staged Moonshine artifacts. Used
             only when mode="moonshine".
     """
@@ -237,7 +226,9 @@ def make_voice_pipeline(
     if mode == "off":
         return None
 
-    device = _coerce_mic_device(mic_device)
+    from app_utils.audio_devices import parse_audio_device
+
+    device = parse_audio_device(mic_device)
 
     if mode == "stub":
         asr: ASR = StubASR()

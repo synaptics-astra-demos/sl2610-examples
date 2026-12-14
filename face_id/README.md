@@ -15,7 +15,7 @@ and save it for recognition in future sessions.
 This example supports the Synaptics Astra SL26xx platform:
 
 - Astra Machina SL2610 Dev Kit. See the [hardware setup guide](https://synaptics-astra.github.io/doc/v/latest/quickstart/hw_setup.html).
-- Synaptics Coralboard. See the [Coralboard getting started guide](https://developer.synaptics.com/docs/developer-kits/coralboard/sl/get-started).
+- Synaptics Coralboard SL. See the [Coralboard getting started guide](https://developer.synaptics.com/docs/developer-kits/coralboard/sl/get-started).
 - A camera supported by the board, either USB or MIPI CSI.
 
 Use the Astra SDK OOBE image with the Torq runtime, NPU support, and OpenCV with
@@ -35,15 +35,9 @@ environment, change to the app directory from the repository root:
 cd face_id
 ```
 
-Run the following commands from this directory. Install the Qt application's
-dependency:
-
-```sh
-python3 -m pip install -r requirements.txt
-```
-
-Run setup once before the first launch. This downloads or refreshes the three
-VMFB files from Hugging Face into the repository-level `models/` directory:
+Run setup once before the first launch. This installs the Qt application's
+dependency, then downloads or refreshes the three VMFB files from Hugging Face
+into the repository-level `models/` directory:
 
 ```sh
 python3 setup_demo.py
@@ -76,6 +70,24 @@ python3 run_gui.py --tda cpu --no-device-io
 
 `PyQt6` is explicitly listed in the app requirements. OpenCV comes from the board
 image.
+
+### Run it in a web browser
+
+Watch the camera with detected faces and recognized names from a computer connected over USB, and enroll or remove people on the page:
+
+```bash
+python3 run_web.py
+```
+
+Type a name and press **Enroll** while one person looks at the camera; it saves the face once it has seen it in enough frames. **Remove** forgets one name and **Remove everyone** clears the list. It takes the same camera and model options as `run_gui.py` (for example `--camera-device` and `--rotate`), plus `--host` and `--port`.
+
+On your computer, forward the port and open the page in a browser:
+
+```bash
+adb forward tcp:8080 tcp:8080
+```
+
+Then go to `http://localhost:8080`. The server listens only on the board's `localhost`, which is what `adb forward` connects to, so the page isn't reachable from the network. To also reach it at the board's own IP address, run it with `--host`; it finds the address and prints it. `--host <address>` listens on a specific address instead. There is no password, so anyone who can reach that address can watch the camera and change who is enrolled. One browser can view at a time.
 
 ### Headless Testing
 
@@ -242,7 +254,7 @@ Display sizing is configured through environment variables rather than CLI flags
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `ORIENTATION` | `landscape` | Sets the default dimensions: 800 x 480 for landscape, 480 x 800 for portrait. |
+| `ORIENTATION` | Screen rotation in `weston.ini`, else `landscape` | Sets the default dimensions: 800 x 480 for landscape, 480 x 800 for portrait. |
 | `DISPLAY_WIDTH` | Based on orientation | Overrides the window width in pixels. |
 | `DISPLAY_HEIGHT` | Based on orientation | Overrides the window height in pixels. |
 

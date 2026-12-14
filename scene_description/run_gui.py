@@ -28,7 +28,7 @@ from PyQt6.QtCore import Qt, pyqtSignal, QObject, QTimer
 from PyQt6.QtGui import QImage, QPixmap
 
 from app_utils.camera import Camera, CameraError, resolve_camera_device, rotate_frame
-from app_utils.display import enable_wayland_display
+from app_utils.display import display_resolution, enable_wayland_display, is_portrait
 from app_utils.npu import cleanup_npu_after_inference, setup_npu_for_inference
 
 # The LFM2-VL-450M demo lives under app_utils/torq_examples/LiquidAI/LiquidAI-LFM2-VL-450M/,
@@ -45,14 +45,12 @@ sys.path.insert(0, _LFM2VL_DIR)
 from lfm2vl import LFM2VL
 from setup_demo import ensure_lfm2vl_int8_models
 
-ORIENTATION = "portrait" # or "landscape"
-
-if ORIENTATION == "portrait":
-    WINDOW_W = 480 - 6
-    WINDOW_H = 800 - 33
+# Leave room for the window decorations and desktop panel.
+_DISPLAY_W, _DISPLAY_H = display_resolution()
+if is_portrait():
+    WINDOW_W, WINDOW_H = _DISPLAY_W - 6, _DISPLAY_H - 33
 else:
-    WINDOW_W = 800
-    WINDOW_H = 380
+    WINDOW_W, WINDOW_H = _DISPLAY_W, _DISPLAY_H - 100
 
 DEFAULT_MODELS_DIR = "../models/Synaptics/LiquidAI-LFM2-VL-450M/"
 DEFAULT_PROMPT = "Describe this image in two sentences."
@@ -311,9 +309,7 @@ def main():
 
     setup_npu_for_inference()
 
-    enable_wayland_display()
-    os.environ["WESTON_DISABLE_GBM_MODIFIERS"] = "true"
-    os.environ["QT_QPA_PLATFORM"] = "wayland"
+    enable_wayland_display(qt=True)
 
     app = QApplication(sys.argv)
     window = CameraApp(camera, args.models, args.prompt, args.rotate)

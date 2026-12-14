@@ -3,13 +3,13 @@
 > Natural-language commands → real hardware, end-to-end on a 2-core A55. No cloud, no API keys, no wake word.
 
 <p align="center">
-  <img src="docs/hero.jpg" alt="FunctionGemma demo running on the Synaptics Coralboard with a WS2812B Neopixel strip in rainbow mode" width="720" />
+  <img src="docs/hero.jpg" alt="FunctionGemma demo running on the Synaptics Coralboard SL with a WS2812B Neopixel strip in rainbow mode" width="720" />
 </p>
 <p align="center"><em>The PyQt UI on the 7" panel after the prompt "play rainbow" — Neopixels alive at the bottom, tool-call log on the right.</em></p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/python-3.12-blue" alt="Python 3.12" />
-  <img src="https://img.shields.io/badge/board-Coral%20Dev%20Board%20(SL2619)-orange" alt="Synaptics Coralboard" />
+  <img src="https://img.shields.io/badge/board-Coral%20Dev%20Board%20(SL2619)-orange" alt="Synaptics Coralboard SL" />
   <img src="https://img.shields.io/badge/model-FunctionGemma%20270M-green" alt="FunctionGemma 270M" />
   <img src="https://img.shields.io/badge/license-Apache--2.0-lightgrey" alt="Apache 2.0" />
 </p>
@@ -48,14 +48,14 @@ A fine-tuned **FunctionGemma 270M** turns natural-language commands into compact
 ## Requirements
 
 **Required**
-- **Synaptics Coralboard (SL2619)** with the Grinn Coralboard Sensor HAT (RGB status LEDs + piezo buzzer)
+- **Synaptics Coralboard SL (SL2619)** with the Grinn Coralboard Sensor HAT (RGB status LEDs + piezo buzzer)
 - **Astra SDK OOBE image** — ships with `git`, `python3`, `gstreamer`, `gpiod`, and `weston`
 - ~500 MB free disk for the model and Python venv
 - Network access for `setup_demo.py` to fetch model files (or pre-populate `models/` offline)
 
 **Optional**
 - To enable light patterns during operation - **Adafruit Mini Sparkle Motion (6314)** running WLED firmware over USB-CDC and **Adafruit 48-pixel WS2812B ring (2539)** wired to the Sparkle Motion. Enable with `--wled-port /dev/ttyACM0`.
-- A microphone for voice input — either the HAT's PDM mic (`alsasrc hw:0,0`) or any USB mic
+- A microphone for voice input — either the PDM mic (on the Sensor HAT or on-board) or any USB mic
 
 
 ---
@@ -66,15 +66,15 @@ A fine-tuned **FunctionGemma 270M** turns natural-language commands into compact
 
 Clone the repository including submodules, run setup scripts, and install base Python dependencies according to the [Top Level Readme Installation Section](../README.md#installation)
 
-### Install example-specific Python dependencies
+### Change to the example directory
 
 ```bash
 cd Function_calling
-
-pip install -r requirements.txt
 ```
 
-### Download Models
+### Download models and install dependencies
+
+`setup_demo.py` first installs this example's own `requirements.txt`, then downloads the model files.
 
 ```bash
 python setup_demo.py
@@ -99,7 +99,7 @@ To enable voice (Moonshine ASR on the Torq NPU), install the PortAudio system li
 
 `setup_demo.py` is idempotent — re-run it anytime to repair missing model files. 
 
-Install the shared dependencies first (top-level `requirements.txt`), then this demo's own with `pip install -r requirements.txt`. Only the `llama_cpp_python` wheel is bundled in `../wheelhouse/`, so the rest needs a network connection.
+Install the shared dependencies first (`./setup_demos.sh` from the repository root); `setup_demo.py` then installs this demo's own. Only the `llama_cpp_python` wheel is bundled in `../wheelhouse/`, so the rest needs a network connection.
 
 ---
 
@@ -165,21 +165,7 @@ The compact codec (`compact_codec.py`) parses `<tool_N>(arg1,arg2)<end>` back in
 
 ## Running the demo
 
-For interactive runs of the PyQt UI from a terminal, export the Wayland env vars first so Qt can find the OOBE image's weston compositor. The systemd service handles this automatically on autostart.
-
-```bash
-export XDG_RUNTIME_DIR=/var/run/user/0
-export WAYLAND_DISPLAY=wayland-1
-export QT_QPA_PLATFORM=wayland
-export WESTON_DISABLE_GBM_MODIFIERS=true
-```
-
-For portrait mode on 800x480 display:
-```bash
-export ORIENTATION=portrait
-export DISPLAY_HEIGHT=800
-export DISPLAY_WIDTH=480
-```
+The apps detect the screen orientation. To use a portrait screen, run `./setup/portrait_setup.sh` (see [Device Configuration](../README.md#device-configuration)).
 
 Run either entrypoint:
 
@@ -212,8 +198,7 @@ bash scripts/install-service.sh
 
 ```text
 Loading model from functiongemma-physical-ai-v10-Q5_K_M.gguf done in 3.3s.
-auto-detected WLED port: /dev/ttyACM0
-HardwareDevice ready (status_leds=3, wled=yes, gpiod=yes, buzzer=gpiochip0 6)
+HardwareDevice ready (status_leds=3, wled=no, gpiod=yes, buzzer=gpiochip0 6)
 Warming up done in 1.1s.
 Ready. /help for commands, Ctrl-D or /exit to leave.
 >>> Turn the red light on
@@ -222,9 +207,27 @@ Ready. /help for commands, Ctrl-D or /exit to leave.
 >>>
 ```
 
-`auto-detected WLED port` only appears when a Mini Sparkle Motion is plugged in. With no `/dev/ttyACM*` device present you'll see `no WLED device detected — running in HAT-only mode` instead, and `wled=no` in the next line.
+`wled=no` means the Neopixel ring is not used (the default). With `--wled-port /dev/ttyACM0` it shows `wled=yes`.
 
 ---
+
+## Run it in a web browser
+
+Send commands from a browser on a computer connected over USB, with no display on the board:
+
+```bash
+python3 run_web.py
+```
+
+Type a command and press **Send**, or click one of the "Try saying" examples under the box ("Turn the red light on", "Make a beep", "How much memory is free?"). Each turn is listed with the tool calls it made and how long it took. Add `--voice moonshine` to also take commands from the board's microphone. While it is listening, the page shows a microphone icon and "Speak to interact"; the icon dims while it works on a command. It takes the same `--model`, `--wled-port`, `--voice` and `--mic` options as `run_cli.py`, plus `--host` and `--port`.
+
+On your computer, forward the port and open the page in a browser:
+
+```bash
+adb forward tcp:8080 tcp:8080
+```
+
+Then go to `http://localhost:8080`. The server listens only on the board's `localhost`, which is what `adb forward` connects to, so the page isn't reachable from the network. To also reach it at the board's own IP address, run it with `--host`; it finds the address and prints it. `--host <address>` listens on a specific address instead. There is no password, so anyone who can reach that address can switch the board's lights and buzzer and set alarms.
 
 ## Voice input
 
@@ -243,8 +246,8 @@ python3 run_gui.py --voice stub
 # Real Moonshine ASR on Torq
 python3 run_gui.py --voice moonshine
 
-# Pin to the HAT PDM mic explicitly
-python3 run_gui.py --voice moonshine --mic 0
+# Choose a specific microphone (device index or name substring)
+python3 run_gui.py --voice moonshine --mic USB
 ```
 
 `requirements.txt` installs the voice Python dependencies (`sounddevice`, `silero-vad-notorch`, `tokenizers`, `huggingface_hub`, and `torq_runtime`). Silero VAD pulls ONNX Runtime for its backend. `setup_demo.py` downloads the Moonshine artifacts managed by `torq-examples` (encoder + decoder VMFBs, decoder token embeddings, and tokenizer) from `Synaptics/moonshine-tiny-bf16-torq` on HuggingFace. Install `libportaudio.so.2` with `../setup/install_portaudio.sh`; the OOBE image doesn't ship it.
@@ -262,19 +265,12 @@ wget -O ../models/Synaptics/moonshine-tiny-bf16-torq/tokenizer.json \
 
 ## WLED Neopixel ring (optional)
 
-Plug an Adafruit Mini Sparkle Motion (6314) running WLED firmware + a WS2812B Neopixel ring (Adafruit 2539) into a USB-A port. Verify it enumerates and then just run the demo — auto-detect picks up the first `/dev/ttyACM*` and the dispatcher routes `set_lights` calls to the ring automatically:
+The Neopixel ring is **off unless you ask for it**; the demo never probes or opens a serial port on its own. Plug an Adafruit Mini Sparkle Motion (6314) running WLED firmware + a WS2812B Neopixel ring (Adafruit 2539) into a USB-A port, confirm it enumerated, then pass its port with `--wled-port` and the dispatcher routes `set_lights` calls to the ring:
 
 ```bash
 ls /dev/ttyACM*               # confirm the Sparkle Motion enumerated
-python3 run_cli.py               # auto-detect handles the rest
-python3 run_gui.py --fullscreen
-```
-
-To pin a specific device or to disable WLED while one is plugged in:
-
-```bash
-python3 run_cli.py --wled-port /dev/ttyACM1   # pin
-python3 run_cli.py --no-wled                  # force HAT-only
+python3 run_cli.py --wled-port /dev/ttyACM0
+python3 run_gui.py --fullscreen --wled-port /dev/ttyACM0
 ```
 
 Without WLED hardware, `set_lights` calls route to the HAT 3-LED indicators automatically — non-RGB colors are mapped to the closest red/green/blue combo, and effects are approximated on the 3 LEDs. The rest of the demo (buzzer, alarms, system status, chat) works unchanged.
@@ -293,7 +289,7 @@ By default the unit runs `run_gui.py --fullscreen`. To pass extra flags at insta
 
 ```bash
 bash scripts/install-service.sh --wled-port /dev/ttyACM0
-bash scripts/install-service.sh --voice stub --mic 0
+bash scripts/install-service.sh --voice stub
 ```
 
 Other flags:
@@ -330,10 +326,9 @@ Every runtime knob is a CLI flag — no env vars to remember, no config files to
 | `--model PATH` | `../models/functiongemma-physical-ai-v10-Q5_K_M.gguf` | both | GGUF path |
 | `--prompt TEXT` | — | `run_cli.py` | One-shot prompt, then exit |
 | `--voice MODE` | `off` | both | `off` / `stub` / `moonshine` |
-| `--mic INDEX_OR_NAME` | system default | both | Sounddevice device index or substring (e.g. `0`, `hw:0,0`, `USB`) |
+| `--mic INDEX_OR_NAME` (alias `--audio-device`) | USB mic, then PDM mic | both | Sounddevice device index or substring (e.g. `0`, `hw:0,2`, `USB`) |
 | `--moonshine-dir PATH` | `../models/Synaptics/moonshine-tiny-bf16-torq/` | both | Where Moonshine VMFB + tokenizer live |
-| `--wled-port PATH` | auto-detect `/dev/ttyACM*` | both | Pin a specific Mini Sparkle Motion serial device. Omit to use the first `/dev/ttyACM*` found. |
-| `--no-wled` | off | both | Disable WLED entirely, even if a serial device is present |
+| `--wled-port PATH` | off | all | Enable the Mini Sparkle Motion Neopixel ring on this serial device (e.g. `/dev/ttyACM0`). Omit to leave the ring unused. |
 | `--wled-baud N` | `115200` | both | WLED serial baud rate |
 | `--screenshot-dir PATH` | `/tmp` | `run_gui.py` | Where `Ctrl+P` writes PNGs |
 | `--fullscreen` | off | `run_gui.py` | Skip window decorations, fill the 7" panel |
@@ -410,7 +405,7 @@ v10 trimmed the previous `palette` and `intensity` args off `set_lights` after a
 
 ## Hardware reference
 
-- **Synaptics Coralboard (SL2619)** with the Grinn Coralboard Sensor HAT — RGB status LEDs at `/sys/class/leds/{red,green,blue}:status/brightness`, piezo buzzer on `BUZZERn` (binary GPIO).
+- **Synaptics Coralboard SL (SL2619)** with the Grinn Coralboard Sensor HAT — RGB status LEDs at `/sys/class/leds/{red,green,blue}:status/brightness`, piezo buzzer on `BUZZERn` (binary GPIO).
 - **Optional Adafruit Mini Sparkle Motion (6314)** running WLED firmware, enumerated as `/dev/ttyACM0` over USB-CDC. Drives a 48-pixel WS2812B / SKC6812RV ring (Adafruit 2539).
 
 ### Buzzer wiring note
@@ -537,14 +532,7 @@ If you hit a misroute on a phrasing you think should work, file an issue with th
 <details>
 <summary><strong>PyQt UI doesn't launch / "could not connect to display"</strong></summary>
 
-Qt needs Wayland env vars. Either run via the systemd service (handled for you), or export them in your shell:
-
-```bash
-export XDG_RUNTIME_DIR=/var/run/user/0
-export WAYLAND_DISPLAY=wayland-1
-export QT_QPA_PLATFORM=wayland
-export WESTON_DISABLE_GBM_MODIFIERS=true
-```
+The app sets the Wayland environment variables itself, keeping any already set in your shell, so check that `echo $WAYLAND_DISPLAY $XDG_RUNTIME_DIR` doesn't show stale values.
 
 If `weston.service` isn't running, the panel won't render anything: `systemctl status weston`.
 </details>
@@ -560,7 +548,7 @@ dmesg | tail -20           # look for "cdc_acm" attach
 ls /dev/ttyACM*
 ```
 
-If it enumerates as `ttyACM1` or higher, pass that path explicitly to `--wled-port`. If nothing shows up, try a different USB-A port or cable — some USB-C-to-A cables are charge-only.
+Pass the path it enumerated as (for example `ttyACM1`) to `--wled-port`. If nothing shows up, try a different USB-A port or cable — some USB-C-to-A cables are charge-only.
 </details>
 
 <details>
@@ -590,10 +578,10 @@ List available devices:
 python3 -c "import sounddevice as sd; print(sd.query_devices())"
 ```
 
-The HAT PDM mic enumerates as device 0 (`klamath-asoc, hw:0,0`). Plugging in a USB mic typically bumps it to position 1+ and steals the system default. Pin explicitly:
+The PDM mic enumerates as `klamath-asoc` on `hw:0,2` (Coralboard with the Sensor HAT) or `hw:0,3` (SL2619 RDK); the other `klamath-asoc` inputs are I2S with nothing attached and give no audio. By default the app uses a USB mic if one is connected, otherwise the PDM mic, so you normally don't need `--mic`. To pin a specific device:
 
 ```bash
-python3 run_gui.py --voice moonshine --mic 0           # HAT PDM
+python3 run_gui.py --voice moonshine --mic hw:0,2       # PDM mic (hw:0,3 on the SL2619 RDK)
 python3 run_gui.py --voice moonshine --mic USB         # USB mic by substring
 ```
 </details>
@@ -657,4 +645,4 @@ See [Known model behaviors](#known-model-behaviors) for the specific patterns we
 - **Forum:** [Synaptics AI Developer Zone](https://developer.synaptics.com/)
 - **Pull requests welcome** — especially new tool integrations, additional WLED effects, and bug fixes for routing failures. Include the failing prompt in the PR description.
 
-Tested on the Synaptics Coralboard (SL2619) running the Astra SDK OOBE image.
+Tested on the Synaptics Coralboard SL (SL2619) running the Astra SDK OOBE image.

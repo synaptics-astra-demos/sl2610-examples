@@ -6,25 +6,150 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
+import socket
+import struct
 import subprocess
 import time
+from pathlib import Path
 
 from PIL import Image
 
+WESTON_INI = Path("/etc/xdg/weston/weston.ini")
 
-def enable_wayland_display() -> None:
-    """Set the env vars GStreamer's waylandsink needs. Call once before showing anything."""
-    os.environ["XDG_RUNTIME_DIR"] = "/var/run/user/0"
-    os.environ["WAYLAND_DISPLAY"] = "wayland-1"
+
+# Where a Wayland compositor's socket can be, after any value already in WAYLAND_DISPLAY.
+# Login shells on the board export /run/wayland-0 (weston-socket.sh), but Weston here serves
+# wayland-1 in XDG_RUNTIME_DIR; a client that connects to a socket nobody answers waits forever.
+_GLOBAL_WAYLAND_SOCKET = "/run/wayland-0"
+_PROBE_TIMEOUT_SECONDS = 1.0
+
+
+def _wayland_socket_answers(path: str, timeout: float = _PROBE_TIMEOUT_SECONDS) -> bool:
+    """True if a Wayland compositor is listening on ``path`` and replies.
+
+    Connecting is not enough (a socket can accept connections and never answer), so this
+    sends one ``wl_display.sync`` request and waits for the reply.
+    """
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(timeout)
+            sock.connect(path)
+            # Object 1 (wl_display), opcode 0 (sync), size 12 bytes, new object id 2.
+            sock.sendall(struct.pack("=III", 1, (12 << 16) | 0, 2))
+            return len(sock.recv(12)) > 0
+    except OSError:  # missing, refused, permission denied, or no answer in time
+        return False
+
+
+def _find_wayland_socket(runtime_dir: str) -> str | None:
+    """The first of WAYLAND_DISPLAY (if set), wayland-1, wayland-0, /run/wayland-0 that answers."""
+    candidates = []
+    inherited = os.environ.get("WAYLAND_DISPLAY")
+    if inherited:
+        candidates.append(inherited)
+    candidates += ["wayland-1", "wayland-0", _GLOBAL_WAYLAND_SOCKET]
+
+    for name in dict.fromkeys(candidates):  # drop duplicates, keep order
+        path = name if os.path.isabs(name) else os.path.join(runtime_dir, name)
+        if os.path.exists(path) and _wayland_socket_answers(path):
+            return name
+    return None
+
+
+def enable_wayland_display(*, qt: bool = False) -> None:
+    """Set the env vars needed to draw on the board's display. Call once before showing anything.
+
+    ``WAYLAND_DISPLAY`` is kept if it points at a compositor that answers; otherwise the
+    first working socket is used (see ``_find_wayland_socket``). ``qt=True`` also selects
+    Qt's Wayland backend, so call it before creating the ``QApplication``.
+    """
+    runtime_dir = os.environ.setdefault("XDG_RUNTIME_DIR", "/var/run/user/0")
+    inherited = os.environ.get("WAYLAND_DISPLAY")
+    found = _find_wayland_socket(runtime_dir)
+    if found is None:
+        # Weston isn't answering anywhere; keep what was set so the app reports its own error.
+        os.environ.setdefault("WAYLAND_DISPLAY", "wayland-1")
+        print(f"Warning: no Wayland compositor answered in {runtime_dir} or at {_GLOBAL_WAYLAND_SOCKET}; "
+              "is weston running? (systemctl status weston)")
+    else:
+        if inherited and inherited != found:
+            print(f"WAYLAND_DISPLAY={inherited} does not answer; using {found} instead.")
+        os.environ["WAYLAND_DISPLAY"] = found
+    os.environ.setdefault("WESTON_DISABLE_GBM_MODIFIERS", "true")
+    if qt:
+        os.environ["QT_QPA_PLATFORM"] = "wayland"
+
+
+def _weston_orientation() -> str | None:
+    """"portrait" if weston.ini rotates the screen by a quarter turn, else None."""
+    try:
+        text = WESTON_INI.read_text()
+    except OSError:
+        return None
+    rotated = re.search(r"^\s*transform\s*=\s*(flipped-)?(rotate-)?(90|270)\b", text, re.MULTILINE)
+    return "portrait" if rotated else None
 
 
 def display_resolution() -> tuple[int, int]:
-    """(width, height) from the ORIENTATION/DISPLAY_WIDTH/DISPLAY_HEIGHT env vars."""
-    orientation = os.environ.get("ORIENTATION", "landscape")
-    width = int(os.environ.get("DISPLAY_WIDTH", 800 if orientation == "landscape" else 480))
-    height = int(os.environ.get("DISPLAY_HEIGHT", 480 if orientation == "landscape" else 800))
-    return width, height
+    """(width, height) of the display, from the first of these that says:
+
+    ``DISPLAY_WIDTH``/``DISPLAY_HEIGHT``, ``ORIENTATION``, the screen rotation in
+    weston.ini (which systemd services see, unlike /etc/profile), else landscape.
+    """
+    orientation = os.environ.get("ORIENTATION", "").lower() or _weston_orientation()
+    width, height = (480, 800) if orientation == "portrait" else (800, 480)
+    return (
+        int(os.environ.get("DISPLAY_WIDTH") or width),
+        int(os.environ.get("DISPLAY_HEIGHT") or height),
+    )
+
+
+# Height of the Synaptics desktop shell's panel. Weston gives a maximized window the screen
+# minus this (800x480 -> 800x450 on the board).
+DESKTOP_PANEL_SIZE = 30
+
+
+def _desktop_panel_edge() -> str | None:
+    """"top"/"bottom"/"left"/"right" if weston.ini enables the desktop shell's panel, else None.
+
+    ``portrait_setup.sh`` turns the shell off (``#shell=``, ``panel-position=none``), which
+    leaves nothing covering the screen.
+    """
+    try:
+        text = WESTON_INI.read_text()
+    except OSError:
+        return None
+    if not re.search(r"^\s*shell\s*=", text, re.MULTILINE):  # commented out or missing: no desktop shell
+        return None
+    match = re.search(r"^\s*panel-position\s*=\s*(\w+)", text, re.MULTILINE)
+    edge = match.group(1).lower() if match else "top"  # weston's default
+    return edge if edge in ("top", "bottom", "left", "right") else None
+
+
+def usable_area() -> tuple[int, int, int, int]:
+    """(x, y, width, height) of the screen not covered by the desktop shell's panel.
+
+    Use this instead of ``display_resolution()`` for a window that must stay fully visible.
+    Equal to the whole display when there is no panel (see ``_desktop_panel_edge``).
+    """
+    width, height = display_resolution()
+    edge = _desktop_panel_edge()
+    if edge == "top":
+        return 0, DESKTOP_PANEL_SIZE, width, height - DESKTOP_PANEL_SIZE
+    if edge == "bottom":
+        return 0, 0, width, height - DESKTOP_PANEL_SIZE
+    if edge == "left":
+        return DESKTOP_PANEL_SIZE, 0, width - DESKTOP_PANEL_SIZE, height
+    if edge == "right":
+        return 0, 0, width - DESKTOP_PANEL_SIZE, height
+    return 0, 0, width, height
+
+
+def is_portrait() -> bool:
+    width, height = display_resolution()
+    return height > width
 
 
 def fit_to_display(img: Image.Image, width: int | None = None, height: int | None = None,

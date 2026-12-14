@@ -3,14 +3,13 @@
 By default the WLED Neopixel ring is OFF. Pass ``--wled-port /dev/ttyACM0``
 to drive an Adafruit Mini Sparkle Motion over USB-CDC.
 
-Run (after exporting the wayland env vars listed in README.md):
+Run:
     python3 run_gui.py --wled-port /dev/ttyACM0
 """
 
 from __future__ import annotations
 
 import argparse
-import glob
 import logging
 import os
 import sys
@@ -21,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app_utils.demo_utils import DependencyChecker, IncompatibleVersionError, MissingRequirementsError
+from app_utils.display import enable_wayland_display
 
 try:
     DependencyChecker(
@@ -71,12 +71,7 @@ def main() -> int:
     p.add_argument(
         "--wled-port",
         help="USB-CDC port for the Mini Sparkle Motion. If omitted, the "
-             "first /dev/ttyACM* is auto-detected.",
-    )
-    p.add_argument(
-        "--no-wled",
-        action="store_true",
-        help="Disable WLED entirely, even if a /dev/ttyACM* is present.",
+             "Neopixel ring is not used.",
     )
     p.add_argument("--wled-baud", type=int, default=115200,
                    help="WLED serial baud rate (default 115200)")
@@ -90,9 +85,11 @@ def main() -> int:
              "'moonshine' uses the Torq-accelerated Moonshine ASR.",
     )
     p.add_argument(
-        "--mic",
+        "--mic", "--audio-device",
+        dest="mic",
         help="Sounddevice selector (numeric index or name substring) for "
-             "the input device. Defaults to the system default input.",
+             "the input device. Default: a USB microphone, then the PDM "
+             "microphones.",
     )
     p.add_argument(
         "--moonshine-dir",
@@ -109,33 +106,23 @@ def main() -> int:
     )
     args = p.parse_args()
 
+    enable_wayland_display(qt=True)
     app = QApplication(sys.argv)
     apply_theme(app)
 
     print(f"Loading model from {args.model}")
     model = FunctionGemmaModel(str(args.model))
 
-    # WLED auto-detect: --no-wled overrides everything; --wled-port pins a
-    # specific device; otherwise probe /dev/ttyACM* and use the first match.
+    # WLED is opt-in: only opened when --wled-port is given.
     wled: WLEDSerialClient | None = None
-    if not args.no_wled:
-        wled_port = args.wled_port
-        if not wled_port:
-            candidates = sorted(glob.glob("/dev/ttyACM*"))
-            if candidates:
-                wled_port = candidates[0]
-                logging.info("auto-detected WLED port: %s", wled_port)
-        if wled_port:
-            try:
-                wled = WLEDSerialClient(port=wled_port, baud=args.wled_baud)
-            except Exception:  # noqa: BLE001
-                logging.exception(
-                    "WLED client failed to open %s — falling back to HAT-only",
-                    wled_port,
-                )
-                wled = None
-        else:
-            logging.info("no WLED device detected — running in HAT-only mode")
+    if args.wled_port:
+        try:
+            wled = WLEDSerialClient(port=args.wled_port, baud=args.wled_baud)
+        except Exception:  # noqa: BLE001
+            logging.exception(
+                "WLED client failed to open %s — falling back to HAT-only",
+                args.wled_port,
+            )
     alarm_signals = AlarmSignals()
     hardware = HardwareDevice(wled=wled, on_async_event=alarm_signals.fired.emit)
     dispatcher = Dispatcher(hardware)
@@ -159,7 +146,9 @@ def main() -> int:
     if args.fullscreen:
         win.showFullScreen()
     else:
-        win.show()
+        # Maximized, the compositor sizes the window to what the desktop shell's panel leaves
+        # free. A plain show() used the whole display plus the window frame, which ran past the edge.
+        win.showMaximized()
     try:
         return app.exec()
     finally:

@@ -28,6 +28,7 @@ from gemma_translate.common_args import (
 )
 from gemma_translate.translation import GemmaTranslationService, TranslationResult
 from app_utils.cli import TerminalMode, install_cli_shutdown_handlers
+from app_utils.audio_devices import parse_audio_device
 from app_utils.log import configure_logging
 from app_utils.npu import cleanup_npu_after_inference, setup_npu_for_inference
 from app_utils.stats import Gemma3InferenceStats, MoonshineInferenceStats
@@ -194,22 +195,6 @@ def add_cli_output_args(parser: argparse.ArgumentParser):
     )
 
 
-def choose_audio_device(device_arg: str | None) -> int | str | None:
-    from app_utils.speech import query_input_devices
-
-    if device_arg is None:
-        print("List of Audio input devices:")
-        print(query_input_devices())
-        device_arg = input("Enter input device to listen on [default]: ").strip()
-
-    if device_arg == "":
-        return None
-    try:
-        return int(device_arg)
-    except ValueError:
-        return device_arg
-
-
 def initial_language(name: str) -> LanguageOption:
     for language in LANGUAGES.values():
         if language.display_name == name:
@@ -357,7 +342,7 @@ def main():
                 stop_event=stop_event,
             )
         else:
-            audio_device = choose_audio_device(args.audio_device)
+            audio_device = parse_audio_device(args.audio_device)
             recognizer = build_speech_recognizer(args, audio_device=audio_device)
 
             keyboard.start()

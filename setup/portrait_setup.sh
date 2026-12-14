@@ -30,8 +30,19 @@ sed -i 's|^img-panel=|#img-panel=|'                        "$DEST"
 sed -i 's|^custom-image=|#custom-image=|'                  "$DEST"
 sed -i 's|^binding-modifier=|#binding-modifier=|'          "$DEST"
 
-# [output]: add portrait rotation (idempotent — skipped if already set)
-grep -q '^transform=' "$DEST" || sed -i '/^mode=800x480/a transform=rotate-270' "$DEST"
+# [output]: rotate the DSI display only (its [output] section is added if missing).
+# Other outputs, such as the DPI-1 section, are copied through unchanged.
+OUTPUT="DSI-1"
+AWK_FILE="$(cd "$(dirname "$0")" && pwd)/weston_output.awk"
+[[ -f "$AWK_FILE" ]] || { echo "ERROR: $AWK_FILE not found"; exit 1; }
+if ! grep -qs '^connected' /sys/class/drm/card*-"$OUTPUT"/status; then
+    echo "WARNING: no connected $OUTPUT display found, so Weston will ignore this setting."
+    echo "         Connected outputs: $(for s in /sys/class/drm/card*-*/status; do grep -qs '^connected' "$s" && basename "$(dirname "$s")"; done | sed 's/^card[0-9]*-//' | tr '\n' ' ')"
+fi
+NEW="${DEST}.new"
+awk -v action=portrait -v output="$OUTPUT" -f "$AWK_FILE" "$DEST" > "$NEW"
+chmod 644 "$NEW"
+mv "$NEW" "$DEST"
 
 echo "Patched $DEST with portrait settings"
 

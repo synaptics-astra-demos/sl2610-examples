@@ -6,7 +6,7 @@ This guide describes how to run the YOLOv8n object detection on the **Synaptics 
 
 This example is compatible with the following hardware:
 - Astra Machina SL2610 Dev Kit
-- Synaptics Coralboard
+- Synaptics Coralboard SL
 
 Machina Dev Kit
 - For setup instructions, see the [Setting up the hardware guide](https://synaptics-astra.github.io/doc/v/latest/quickstart/hw_setup.html)
@@ -27,38 +27,21 @@ Ensure your board has the following installed:
 
 Clone the repository including submodules, run setup scripts, and install base Python dependencies according to the [Top Level Readme Installation Section](../README.md#installation)
 
-### Install example-specific dependencies
-
-```bash
-cd object_detection
-
-pip install -r requirements.txt
-```
 
 ## 🖼️ Running Object Detection Example
 
 The script applies YOLO-specific preprocessing (letterbox resizing), quantization, inference, and complex post-processing (dequantization, NMS, bounding box scaling).
 
-Optionally Set up display environment (Required for visual output).
-
-```bash
-export XDG_RUNTIME_DIR=/var/run/user/0
-export WAYLAND_DISPLAY=wayland-1
-```
-
-For portrait mode on 800x480 display:
-```bash
-export ORIENTATION=portrait
-export DISPLAY_HEIGHT=800
-export DISPLAY_WIDTH=480
-```
+The apps detect the screen orientation. To use a portrait screen, run `./setup/portrait_setup.sh` (see [Device Configuration](../README.md#device-configuration)).
 
 ### Change to the Object Detection directory
 ```bash
 cd object_detection/
 ```
 
-### Download Models
+### Download models and install dependencies
+
+`setup_demo.py` first installs this example's own `requirements.txt`, then downloads the model files.
 
 Download the YoloV8n model files from HuggingFace by running this setup script.
 
@@ -72,31 +55,49 @@ python setup_demo.py
 python3 run_cli.py --image ../samples/dog_bike_car.jpg
 ```
 
-
 ### Run the object detection on USB camera input or video file
 
-`run_cli.py` also supports video file, USB camera, and RTSP input, with live display and JSON results output. Exactly one input source flag (`--image`, `--video`, `--camera-device`, or `--rtsp-url`) is required.
+`run_cli.py` also supports video file, USB camera, and RTSP input, with live display and JSON results output. Choose at most one input source flag (`--image`, `--video`, `--camera-device`, or `--rtsp-url`). If you give none, it uses the USB camera, found automatically (`--camera-device auto`).
 
 #### Run with USB camera input
 
 To check available cameras, run the command `v4l2-ctl --list-devices` 
 
-For `--camera-device`, select a video device such as `/dev/video0`, or `auto`.
+`--camera-device` defaults to `auto`, which picks the first camera found, so you don't need to pass it. To use a specific camera, select a video device such as `/dev/video0`.
 
 ```bash
-python3 run_cli.py --camera-device auto
+python3 run_cli.py
+python3 run_cli.py --camera-device /dev/video0
 ```
+
+### Run it in a web browser
+
+View the board's camera with detections from a computer connected over USB:
+
+```bash
+python3 run_web.py
+```
+
+The camera is found automatically. To use a specific one, add `--camera-device /dev/video0`.
+
+On your computer, forward the port and open the page in a browser:
+
+```bash
+adb forward tcp:8080 tcp:8080
+```
+
+Then go to `http://localhost:8080`. The server listens only on the board's `localhost`, which is what `adb forward` connects to, so the page isn't reachable from the network. To also reach it at the board's own IP address, run it with `--host`; it finds the address and prints it. `--host <address>` listens on a specific address instead. There is no password, so anyone who can reach that address can watch the camera. One browser can view at a time.
+
+### Options
 
 Optionally, you can pass the model, labels, and device. 
 
 ```bash
 python3 run_cli.py \
   --model ../models/Synaptics/yolov8-od-nano-320-int8-torq/yolo_od.vmfb \
-  --camera-device auto \
   --labels labels.json \
   --device torq
 ```
-
 
 Optionally you can also set the following configurations:
 - `--rotate {0,90,180,270}`, Rotate the camera or video feed clockwise (default: 0, no rotation). If your camera is mounted upside down, use `--rotate 180`
@@ -178,8 +179,7 @@ OUT_ZP = -108
 
 ```bash
   python3 run_cli.py \
-  --model ../models/yolov_8n_2.0.0_npu.vmfb \
-  --camera-device auto \
+  --model ../models/yolov_8n_2.0.0_npu.vmfb
 ```
 
 ## Expected Output

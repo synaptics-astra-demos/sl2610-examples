@@ -21,6 +21,7 @@ import threading
 import time
 import logging
 
+from app_utils.audio_devices import parse_audio_device
 from app_utils.log import configure_logging
 from app_utils.npu import cleanup_npu_after_inference, setup_npu_for_inference
 from app_utils.speech import (
@@ -28,7 +29,6 @@ from app_utils.speech import (
     SileroSpeechSegmenter,
     SoundDeviceAudioSource,
     SpeechRecognizer,
-    query_input_devices,
 )
 
 SAMPLING_RATE = 16_000
@@ -37,19 +37,6 @@ CHUNK_SIZE = 512
 logger = logging.getLogger("live_caption")
 
 running = False
-
-
-def choose_audio_device(device_arg: str | None) -> int | str | None:
-    if device_arg is None:
-        print("List of Audio input devices:")
-        print(query_input_devices())
-        device_arg = input("Enter input device to listen on [default]: ").strip()
-    if device_arg == "":
-        return None
-    try:
-        return int(device_arg)
-    except ValueError:
-        return device_arg
 
 
 def start_audio_thread(recognizer: SpeechRecognizer, stop_event: threading.Event):
@@ -132,7 +119,7 @@ if __name__ == "__main__":
     parser.add_argument("--moonshine-model", type=str, default=None,
                         help="Path to Moonshine model directory. Defaults to HF download.")
     parser.add_argument("--audio-device", type=str, default=None,
-                        help="Audio input device index or name.")
+                        help="Audio input device index or name. Default: a USB microphone, then the PDM microphones.")
     parser.add_argument("--wav", type=str, default=None,
                         help="Transcribe this WAV file and exit, instead of listening to the microphone.")
     parser.add_argument("--vad-threshold", type=float, default=0.5)
@@ -148,7 +135,7 @@ if __name__ == "__main__":
         setup_npu_for_inference()
 
     wav_mode = args.wav is not None
-    audio_device = None if wav_mode else choose_audio_device(args.audio_device)
+    audio_device = None if wav_mode else parse_audio_device(args.audio_device)
 
     transcriber = MoonshineTranscriber(args.moonshine_model, tda=args.tda)
     if wav_mode:

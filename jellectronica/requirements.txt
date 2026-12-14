@@ -1,6 +1,3 @@
-flask>=3.0
-websockets>=12.0
-
 # YouTube livestream support (optional — falls back to local video)
 yt-dlp
 

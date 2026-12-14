@@ -17,7 +17,7 @@ This repository provides AI example applications for the **Synaptics Astra SL261
 The Torq compiler is based on the MLIR framework and IREE runtime. The examples use the Torq compiler to optimize models to run efficiently on the Torq NPU. [Torq Documentation](https://synaptics-torq.github.io/torq-compiler/v/latest) 
     
 Tested Torq compiler & runtime in this release: 
-- [Synaptics Torq v2.3.0](https://github.com/synaptics-torq/torq-compiler/releases/tag/v2.3.0) 
+- [Synaptics Torq v2.3.2](https://github.com/synaptics-torq/torq-compiler/releases/tag/v2.3.2) 
 
 ## Setting up your hardware
 
@@ -32,11 +32,11 @@ Tested Torq compiler & runtime in this release:
 
 The applications in this repository were tested with the following version of the Astra SDK (Yocto-Project Linux):
 
-**Coralboard Google I/O Edition & Machina SL2610** (boots from eMMC)
+**Coralboard Google I/O Edition (boots from eMMC)
 - **scarthgap_6.12_v2.5.0** - [Relases Page](https://github.com/synaptics-astra/sdk/releases/tag/scarthgap_6.12_v2.5.0)
 
-**Coralboard SL** (boots from SD Card)
-- **scarthgap_6.12_v2.6.1** - [Releases Page](https://github.com/synaptics-astra/sdk/releases/tag/scarthgap_6.12_v2.6.1)
+**Coralboard SL** (boots from SD Card) & **Machina SL2610** (boots from eMMC)
+- **scarthgap_6.12_v2.7.0** - [Releases Page](https://github.com/synaptics-astra/sdk/releases/tag/scarthgap_6.12_v2.7.0)
 
 
 From the appropriate release page, locate the Out of Box Experience (OOBE) Image for your board and follow the update guide. 
@@ -114,30 +114,23 @@ git submodule update --init --recursive
 
 ### Setup Python Environment
 
-To get started, set up your Python environment. This step ensures all required dependencies are installed and isolated within a virtual environment:
+To get started, run the setup script from the repository root:
 
 ```bash
-python3 -m venv .venv --system-site-packages
+./setup_demos.sh
 source .venv/bin/activate
 ```
 
-Install dependencies
+It initializes the torq-examples submodule, creates the `.venv` virtual environment, installs the dependencies shared by the examples and installs the PortAudio libraries. It is safe to re-run.
 
-If **Online**:
-
-```bash
-pip install --upgrade pip
-
-pip install -r requirements.txt
-```
-
-If **offline** (the `wheelhouse/` folder holds these shared dependencies, so Object Detection and Image Classification work fully offline):
+If **offline**, install from the `wheelhouse/` folder instead (it holds the shared dependencies, so Object Detection and Image Classification work fully offline). The submodule must already be cloned:
 
 ```bash
-pip install --no-index --find-links=./wheelhouse -r requirements.txt
+./setup_demos.sh --offline
+source .venv/bin/activate
 ```
 
-This installs the dependencies shared by the examples. An example that needs more lists them in its own `requirements.txt`, and its README says to install them with `pip install -r requirements.txt` from the example folder. Those extras are not in the wheelhouse, so they need a network connection.
+An example that needs more lists it in its own `requirements.txt`, and its `setup_demo.py` installs it before downloading the models. Those extras are mostly not in the wheelhouse, so they need a network connection.
 
 ## Device Configuration
 
@@ -150,16 +143,11 @@ Installer scripts are provided:
 | Script | Type | Description | Require Reboot? | 
 |--------|--------|-------------|------|
 | `install_portaudio.sh` | Required | Install PortAudio shared libraries for microphone demos | No | 
-| `portrait_setup.sh` | Optional | Configure portrait display orientation (recommended if you connect a MIPI DSI display)| No | 
-| `landscape_setup.sh` | Optional | Return the display to landscape orientation (undoes `portrait_setup.sh`) | No | 
+| `portrait_setup.sh` | Optional | Configure portrait display orientation for the MIPI DSI display (`DSI-1`); other outputs in `weston.ini`, such as `DPI-1`, are left alone (recommended if you connect a MIPI DSI display)| No | 
+| `landscape_setup.sh` | Optional | Return the display to the default landscape configuration (undoes `portrait_setup.sh`) | No | 
 | `patch_usb_cdc.sh` | Optional | Install USB CDC/serial modules (For Neopixel controller support) | Yes | 
 
-Run the scripts one at a time:
-
-Required:
-```bash
-./setup/install_portaudio.sh
-```
+`setup_demos.sh` already runs `install_portaudio.sh`. Run the optional scripts one at a time:
 
 Optional:
 ```bash
@@ -171,7 +159,9 @@ To switch the display back to landscape after running `portrait_setup.sh`:
 ```bash
 ./setup/landscape_setup.sh
 ```
-Both display scripts restart the display server and set `ORIENTATION`, `DISPLAY_WIDTH` and `DISPLAY_HEIGHT` in `/etc/profile`, so open a new terminal (or reboot) before launching an app.
+Both display scripts restart the display server. `portrait_setup.sh` adds a rotation for the `DSI-1` output to `weston.ini` and sets `ORIENTATION`, `DISPLAY_WIDTH` and `DISPLAY_HEIGHT` in `/etc/profile`; `landscape_setup.sh` removes what it added, restoring the default. Open a new terminal (or reboot) before launching an app.
+
+Apps set the display environment variables themselves. For the screen size they use, in order: `DISPLAY_WIDTH`/`DISPLAY_HEIGHT`, `ORIENTATION`, the rotation in `/etc/xdg/weston/weston.ini`, and otherwise 800x480 landscape.
 
 
 ## Examples
@@ -179,7 +169,7 @@ Both display scripts restart the display server and set `ORIENTATION`, `DISPLAY_
 Check out the README.md files in each of the example folders. 
 
 - [object_detection](object_detection/README.md) - detect objects with YoloV8
-- [face_id](face_id/README.md) - Qt face detection, recognition, and enrollment
+- [face_id](face_id/README.md) - face detection, recognition, and enrollment
 - [image_classification](image_classification/README.md) - classify images with MobileNetV2
 - [speech_to_text](speech_to_text/README.md) - capture speech sentences with Moonshine
 - [speech_to_text_streaming](speech_to_text_streaming/README.md) - capture speech word-by-word with Moonshine V2
@@ -188,22 +178,26 @@ Check out the README.md files in each of the example folders.
 - [function_calling](Function_calling/README.md) - control a device with natural language
 - [jellectronica](jellectronica/README.md) - turn a video stream into ambient music with Melody RNN
 
+### Using the examples from a web browser
+
+These examples have a `run_web.py` that shows the app in a browser on your computer, so the board needs no display: object_detection, face_id, image_classification, scene_description, gemma_translate, function_calling and jellectronica. With the board connected over adb, run `python3 run_web.py` in the example's folder, then on your computer run `adb forward tcp:8080 tcp:8080` and open `http://localhost:8080`. The page has no password, so anyone who can reach it can use it. See each example's README for its controls and options.
+
 
 ## Testing the Examples
 
-`tests/smoke_cli_apps.py` runs each example's command-line version with its default arguments on the board and reports PASS, FAIL, or SETUP (a model or package is missing). Run it from the repository root with the virtual environment active:
+`tests/smoke_cli_apps.py` runs each example's command-line version with its default arguments on the board and reports PASS, FAIL, or SETUP (a model or package is missing). Run `./setup_demos.sh` first, then run the test from the repository root with the virtual environment active:
 
 ```bash
 python tests/smoke_cli_apps.py
 ```
 
-It first installs the top-level `requirements.txt` once, then for each app installs the app's own `requirements.txt` (extras only) and runs its `setup_demo.py` to download the models, so it needs network access and about 1.5 GB of free disk space. Useful options:
+It runs each app's `setup_demo.py` (which installs the app's extra requirements and downloads its models) before testing it, so it needs network access and about 1.5 GB of free disk space. Useful options:
 
 - `--only <name> ...` runs only the named apps, `--skip <name> ...` leaves some out, and `--list` shows the names
-- `--skip-install` and `--skip-setup` skip the pip install and model download steps (offline runs, or repeat runs)
+- `--skip-setup` skips the `setup_demo.py` step (offline runs, or repeat runs)
 - `--strict` counts SETUP results as failures
 
-Apps that need a microphone, camera, or display (the GUIs) are not covered.
+Apps that need a microphone, camera, or display (the GUIs) are not covered. jellectronica is tested through its web version, `run_web.py`.
 
 
 ## Auto-start with Systemd (GUI Demos)

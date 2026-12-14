@@ -50,6 +50,7 @@ except ImportError:
     sys.exit(1)
 
 from app_utils.torq_examples.moonshine_streaming.src.runner import MoonshineStaticStreamingModel, find_asset
+from app_utils.audio_devices import parse_audio_device, resolve_input_device
 from app_utils.log import add_logging_args, configure_logging
 from app_utils.torq_examples.utils.runtime import build_runtime_flags
 from app_utils.npu import cleanup_npu_after_inference, setup_npu_for_inference
@@ -159,27 +160,6 @@ def _buf_bar(fill_frames, max_frames, width=10):
 
 # ── Entry point ───────────────────────────────────────────────────────────────
 
-def choose_audio_device(device_arg: str | None) -> int | str | None:
-    """Resolve the --device argument to what sounddevice expects.
-
-    If not given on the command line, list the available input devices and
-    prompt for one interactively (mirrors speech_to_text/run_cli.py) —
-    device indices are not stable across boards/OS images, so a hardcoded
-    default is liable to point at a non-capture device and fail with a
-    PortAudio "Invalid number of channels" error.
-    """
-    if device_arg is None:
-        print("List of Audio input devices:")
-        print(sd.query_devices())
-        device_arg = input("Enter input device to listen on [default]: ").strip()
-    if device_arg == "":
-        return None
-    try:
-        return int(device_arg)
-    except ValueError:
-        return device_arg
-
-
 def main(args: argparse.Namespace):
     configure_logging(args.logging)
 
@@ -247,7 +227,7 @@ def main(args: argparse.Namespace):
             args.wav, len(wav_audio) / input_sample_rate, input_sample_rate,
         )
     else:
-        device = choose_audio_device(args.device)
+        device = resolve_input_device(parse_audio_device(args.device))
         logger.info("Setting up microphone stream...")
         try:
             device_info       = sd.query_devices(device, "input")
@@ -525,7 +505,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Moonshine Static Streaming Microphone Demo (2-Split VMFB)"
     )
-    parser.add_argument("--device",        type=str,   default=None,           help="Input device index or name. If omitted, lists devices and prompts interactively.")
+    parser.add_argument("--device", "--audio-device", dest="device", type=str, default=None, help="Input device index or name. Default: a USB microphone, then the PDM microphones. Use --list-devices to see them.")
     parser.add_argument("--wav",           type=str,   default=None,           help="Transcribe a WAV file instead of the live microphone")
     parser.add_argument("--realtime",      action="store_true",               help="With --wav, pace the feed to match real-time playback speed (default: feed as fast as possible)")
     parser.add_argument("-m", "--model-dir", type=str, default="../models/Synaptics/moonshine-streaming-tiny-torq", metavar="DIR", help="Path to the flat moonshine-streaming-tiny model dir (required)")

@@ -110,7 +110,7 @@ def add_speech_audio_args(parser: argparse.ArgumentParser):
     group.add_argument(
         "--audio-device",
         default=None,
-        help="sounddevice input device index or name. If omitted, prompt interactively.",
+        help="sounddevice input device index or name. Default: a USB microphone, then the PDM microphones.",
     )
     group.add_argument(
         "--vad-threshold",

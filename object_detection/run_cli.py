@@ -5,7 +5,8 @@ Standalone Board Object Detection Script (YOLOv8)
 Usage:
     python3 run_cli.py --image image.jpg [--labels labels.json]
     python3 run_cli.py --video input.mp4
-    python3 run_cli.py --camera-device auto --display
+    python3 run_cli.py --display                  # camera, picked automatically
+    python3 run_cli.py --camera-device /dev/video0 --display
     python3 run_cli.py --rtsp-url rtsp://<camera_ip>:<port>/<stream_path>
 """
 import argparse
@@ -32,7 +33,7 @@ from PIL import Image
 import results
 import vision
 from app_utils.camera import FrameGrabber, resolve_camera_device, rotate_frame, set_camera_controls
-from app_utils.display import LiveDisplay, enable_wayland_display, fit_to_display, show_image
+from app_utils.display import LiveDisplay, display_resolution, enable_wayland_display, fit_to_display, show_image
 from app_utils.npu import cleanup_npu_after_inference, setup_npu_for_inference
 from app_utils.torq_examples.utils.inference import SimpleVMFBInferenceRunner
 
@@ -48,10 +49,12 @@ def parse_args():
     parser.add_argument("--device", default="torq")
     parser.add_argument("--display", action="store_true", help="Display annotated output")
 
-    source_group = parser.add_mutually_exclusive_group(required=True)
+    # With no source given, the camera is used (--camera-device auto).
+    source_group = parser.add_mutually_exclusive_group()
     source_group.add_argument("--image", help="Path to a single image file")
     source_group.add_argument("--video", help="Path to a video file")
-    source_group.add_argument("--camera-device", help="USB camera device, e.g. /dev/video0, or 'auto'")
+    source_group.add_argument("--camera-device", help="USB camera device, e.g. /dev/video0, or 'auto' "
+                                                      "(default if no other source is given)")
     source_group.add_argument("--rtsp-url", help="RTSP stream URL")
 
     image_group = parser.add_argument_group("Image mode options (--image)")
@@ -83,7 +86,10 @@ def parse_args():
     cam_group.add_argument("--exposure-auto", type=int, help="V4L2 auto exposure")
     cam_group.add_argument("--exposure-absolute", type=int, help="V4L2 absolute exposure time")
 
-    return parser.parse_args()
+    args = parser.parse_args()
+    if not (args.image or args.video or args.camera_device or args.rtsp_url):
+        args.camera_device = "auto"
+    return args
 
 
 def run_image_mode(args, runner, labels):
@@ -158,8 +164,7 @@ def run_video_mode(args, runner, labels):
     out_fps = int(src_fps) if src_fps > 0 else 15
     display_fps = out_fps if out_fps > 0 else 15
 
-    orientation = os.environ.get("ORIENTATION", "landscape")
-    disp_w, disp_h = (480, 800) if orientation == "portrait" else (800, 480)
+    disp_w, disp_h = display_resolution()
 
     live = LiveDisplay(disp_w, disp_h, fps=display_fps, sink_name=args.display_sink) if args.display else None
 

@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright © 2026 Synaptics Incorporated.
 
+import importlib
 import importlib.metadata
 import logging
+import subprocess
 import sys
 from pathlib import Path
 from collections.abc import Callable
@@ -114,6 +116,32 @@ class DependencyChecker:
             raise IncompatibleVersionError(self._problems)
 
 
+def install_requirements(
+    requirements_txt: Path,
+    logger: logging.Logger | None = None,
+):
+    """``pip install -r`` *requirements_txt* into the active virtual environment.
+
+    A failure (e.g. no network) is only logged: the dependency check that follows
+    reports anything still missing.
+    """
+    logger = logger or _logger
+    lines = (line.strip() for line in requirements_txt.read_text().splitlines())
+    if not any(line and not line.startswith("#") for line in lines):
+        return
+    if sys.prefix == sys.base_prefix:
+        logger.warning("No virtual environment active; not installing %s", requirements_txt)
+        return
+    # pip resolves relative paths (../wheelhouse/...) against the working directory.
+    result = subprocess.run(
+        [sys.executable, "-m", "pip", "install", "-r", requirements_txt.name],
+        cwd=requirements_txt.resolve().parent,
+    )
+    if result.returncode != 0:
+        logger.warning("pip install -r %s failed", requirements_txt)
+    importlib.invalidate_caches()
+
+
 def run_demo_setup(
     download_fn: Callable[[], None],
     requirements_txt: str | Path | None = None,
@@ -122,7 +150,7 @@ def run_demo_setup(
     version_map: dict[str, str] | None = None,
     demo_name: str | None = None,
 ):
-    """Run *download_fn* after verifying that *requirements_txt* is satisfied.
+    """Install *requirements_txt*, verify it is satisfied, then run *download_fn*.
 
     Raises ``MissingRequirementsError``, ``IncompatibleVersionError``,
     or whatever *download_fn* raises.
@@ -130,6 +158,7 @@ def run_demo_setup(
     if requirements_txt is not None:
         requirements_txt = Path(requirements_txt)
         if requirements_txt.exists():
+            install_requirements(requirements_txt, logger)
             DependencyChecker(requirements_txt, version_map, logger, demo_name).run()
     elif version_map:
         DependencyChecker(requirements_txt, version_map, logger, demo_name).run()

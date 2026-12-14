@@ -16,7 +16,7 @@ a committed-prefix incremental decoder gives a live preview.
 
 This example is compatible with the following hardware:
 - Astra Machina SL2610 Dev Kit
-- Synaptics Coralboard
+- Synaptics Coralboard SL
 
 Machina Dev Kit
 - For setup instructions, see the [Setting up the hardware guide](https://synaptics-astra.github.io/doc/v/latest/quickstart/hw_setup.html)
@@ -45,11 +45,10 @@ Optionally connect a display and USB keyboard/mouse and open a terminal directly
 
 Clone the repository including submodules, run setup scripts, and install base Python dependencies according to the [Top Level Readme Installation Section](../README.md#installation)
 
-### Install example-specific dependencies
+### Change to the example directory
 
-```sh
+```bash
 cd speech_to_text_streaming
-pip install -r requirements.txt
 ```
 
 ### Install the PortAudio system libraries for microphone input:
@@ -59,7 +58,9 @@ pip install -r requirements.txt
 ```
 
 
-### Download Models
+### Download models and install dependencies
+
+`setup_demo.py` first installs this example's own `requirements.txt`, then downloads the model files.
 
 ```sh
 python setup_demo.py
@@ -92,11 +93,11 @@ cd speech_to_text_streaming
 python run_cli.py -m ../models/Synaptics/moonshine-streaming-tiny-torq
 ```
 
-If you don't pass `--device`, the app lists the available audio input devices
-and prompts you to pick one before it starts listening — device indices
-aren't stable across boards/OS images, so there's no universal default.
-Press Enter to accept the system default device, or pass `--device <N>` (or
-a device name) up front to skip the prompt, e.g. for scripted runs:
+If you don't pass `--device`, the app picks the microphone automatically: a USB
+microphone if one is connected, otherwise the PDM microphones. If neither
+is present it prints a warning and uses the system default input. Pass
+`--device <N>` (or a device name) to choose a specific one; use `--list-devices`
+to see the available devices:
 
 ```sh
 python run_cli.py -m ../models/Synaptics/moonshine-streaming-tiny-torq --device 1
