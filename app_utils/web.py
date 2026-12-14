@@ -480,6 +480,9 @@ def serve(app: Flask, host: str | None = None, port: int = 8080) -> None:
         server.daemon_threads = True
     for h in hosts:
         print(f"Web UI: http://{h}:{port}")
+    if "127.0.0.1" in hosts:
+        print(f"On your computer, run: adb forward tcp:{port} tcp:{port}\n"
+              f"then open http://localhost:{port} in a browser.")
     print("Press Ctrl+C to stop.")
     for server in servers[1:]:
         threading.Thread(target=server.serve_forever, daemon=True).start()
