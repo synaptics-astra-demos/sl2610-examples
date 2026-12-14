@@ -3,13 +3,13 @@
 > Natural-language commands → real hardware, end-to-end on a 2-core A55. No cloud, no API keys, no wake word.
 
 <p align="center">
-  <img src="docs/hero.jpg" alt="FunctionGemma demo running on the Synaptics Coralboard with a WS2812B Neopixel strip in rainbow mode" width="720" />
+  <img src="docs/hero.jpg" alt="FunctionGemma demo running on the Synaptics Coralboard SL with a WS2812B Neopixel strip in rainbow mode" width="720" />
 </p>
 <p align="center"><em>The PyQt UI on the 7" panel after the prompt "play rainbow" — Neopixels alive at the bottom, tool-call log on the right.</em></p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/python-3.12-blue" alt="Python 3.12" />
-  <img src="https://img.shields.io/badge/board-Coral%20Dev%20Board%20(SL2619)-orange" alt="Synaptics Coralboard" />
+  <img src="https://img.shields.io/badge/board-Coral%20Dev%20Board%20(SL2619)-orange" alt="Synaptics Coralboard SL" />
   <img src="https://img.shields.io/badge/model-FunctionGemma%20270M-green" alt="FunctionGemma 270M" />
   <img src="https://img.shields.io/badge/license-Apache--2.0-lightgrey" alt="Apache 2.0" />
 </p>
@@ -48,7 +48,7 @@ A fine-tuned **FunctionGemma 270M** turns natural-language commands into compact
 ## Requirements
 
 **Required**
-- **Synaptics Coralboard (SL2619)** with the Grinn Coralboard Sensor HAT (RGB status LEDs + piezo buzzer)
+- **Synaptics Coralboard SL (SL2619)** with the Grinn Coralboard Sensor HAT (RGB status LEDs + piezo buzzer)
 - **Astra SDK OOBE image** — ships with `git`, `python3`, `gstreamer`, `gpiod`, and `weston`
 - ~500 MB free disk for the model and Python venv
 - Network access for `setup_demo.py` to fetch model files (or pre-populate `models/` offline)
@@ -66,15 +66,15 @@ A fine-tuned **FunctionGemma 270M** turns natural-language commands into compact
 
 Clone the repository including submodules, run setup scripts, and install base Python dependencies according to the [Top Level Readme Installation Section](../README.md#installation)
 
-### Install example-specific Python dependencies
+### Change to the example directory
 
 ```bash
 cd Function_calling
-
-pip install -r requirements.txt
 ```
 
-### Download Models
+### Download models and install dependencies
+
+`setup_demo.py` first installs this example's own `requirements.txt`, then downloads the model files.
 
 ```bash
 python setup_demo.py
@@ -99,7 +99,7 @@ To enable voice (Moonshine ASR on the Torq NPU), install the PortAudio system li
 
 `setup_demo.py` is idempotent — re-run it anytime to repair missing model files. 
 
-Install the shared dependencies first (top-level `requirements.txt`), then this demo's own with `pip install -r requirements.txt`. Only the `llama_cpp_python` wheel is bundled in `../wheelhouse/`, so the rest needs a network connection.
+Install the shared dependencies first (`./setup_demos.sh` from the repository root); `setup_demo.py` then installs this demo's own. Only the `llama_cpp_python` wheel is bundled in `../wheelhouse/`, so the rest needs a network connection.
 
 ---
 
@@ -165,21 +165,7 @@ The compact codec (`compact_codec.py`) parses `<tool_N>(arg1,arg2)<end>` back in
 
 ## Running the demo
 
-For interactive runs of the PyQt UI from a terminal, export the Wayland env vars first so Qt can find the OOBE image's weston compositor. The systemd service handles this automatically on autostart.
-
-```bash
-export XDG_RUNTIME_DIR=/var/run/user/0
-export WAYLAND_DISPLAY=wayland-1
-export QT_QPA_PLATFORM=wayland
-export WESTON_DISABLE_GBM_MODIFIERS=true
-```
-
-For portrait mode on 800x480 display:
-```bash
-export ORIENTATION=portrait
-export DISPLAY_HEIGHT=800
-export DISPLAY_WIDTH=480
-```
+The apps detect the screen orientation. To use a portrait screen, run `./setup/portrait_setup.sh` (see [Device Configuration](../README.md#device-configuration)).
 
 Run either entrypoint:
 
@@ -225,6 +211,24 @@ Ready. /help for commands, Ctrl-D or /exit to leave.
 `auto-detected WLED port` only appears when a Mini Sparkle Motion is plugged in. With no `/dev/ttyACM*` device present you'll see `no WLED device detected — running in HAT-only mode` instead, and `wled=no` in the next line.
 
 ---
+
+## Run it in a web browser
+
+Send commands from a browser on a computer connected over USB, with no display on the board:
+
+```bash
+python3 run_web.py
+```
+
+Type a command and press **Send**. Each turn is listed with the tool calls it made and how long it took. Add `--voice moonshine` to also take commands from the board's microphone. It takes the same `--model`, `--wled-port`, `--no-wled`, `--voice` and `--mic` options as `run_cli.py`, plus `--host` and `--port`.
+
+On your computer, forward the port and open the page in a browser:
+
+```bash
+adb forward tcp:8080 tcp:8080
+```
+
+Then go to `http://localhost:8080`. The server listens only on the board's `localhost`, which is what `adb forward` connects to, so the page isn't reachable from the network. To also reach it at the board's own IP address, run it with `--host`; it finds the address and prints it. `--host <address>` listens on a specific address instead. There is no password, so anyone who can reach that address can switch the board's lights and buzzer and set alarms.
 
 ## Voice input
 
@@ -410,7 +414,7 @@ v10 trimmed the previous `palette` and `intensity` args off `set_lights` after a
 
 ## Hardware reference
 
-- **Synaptics Coralboard (SL2619)** with the Grinn Coralboard Sensor HAT — RGB status LEDs at `/sys/class/leds/{red,green,blue}:status/brightness`, piezo buzzer on `BUZZERn` (binary GPIO).
+- **Synaptics Coralboard SL (SL2619)** with the Grinn Coralboard Sensor HAT — RGB status LEDs at `/sys/class/leds/{red,green,blue}:status/brightness`, piezo buzzer on `BUZZERn` (binary GPIO).
 - **Optional Adafruit Mini Sparkle Motion (6314)** running WLED firmware, enumerated as `/dev/ttyACM0` over USB-CDC. Drives a 48-pixel WS2812B / SKC6812RV ring (Adafruit 2539).
 
 ### Buzzer wiring note
@@ -537,14 +541,7 @@ If you hit a misroute on a phrasing you think should work, file an issue with th
 <details>
 <summary><strong>PyQt UI doesn't launch / "could not connect to display"</strong></summary>
 
-Qt needs Wayland env vars. Either run via the systemd service (handled for you), or export them in your shell:
-
-```bash
-export XDG_RUNTIME_DIR=/var/run/user/0
-export WAYLAND_DISPLAY=wayland-1
-export QT_QPA_PLATFORM=wayland
-export WESTON_DISABLE_GBM_MODIFIERS=true
-```
+The app sets the Wayland environment variables itself, keeping any already set in your shell, so check that `echo $WAYLAND_DISPLAY $XDG_RUNTIME_DIR` doesn't show stale values.
 
 If `weston.service` isn't running, the panel won't render anything: `systemctl status weston`.
 </details>
@@ -657,4 +654,4 @@ See [Known model behaviors](#known-model-behaviors) for the specific patterns we
 - **Forum:** [Synaptics AI Developer Zone](https://developer.synaptics.com/)
 - **Pull requests welcome** — especially new tool integrations, additional WLED effects, and bug fixes for routing failures. Include the failing prompt in the PR description.
 
-Tested on the Synaptics Coralboard (SL2619) running the Astra SDK OOBE image.
+Tested on the Synaptics Coralboard SL (SL2619) running the Astra SDK OOBE image.

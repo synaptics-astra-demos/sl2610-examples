@@ -33,9 +33,8 @@ Jellectronica runs **entirely on the Syaptics Coralboard**. No computation happe
 │   │   → USB DAC   │          │   NumPy only    │   └────────────┘      │
 │   └───────────────┘          └─────────────────┘                       │
 │                                                                        │
-│   Ports (server mode only):                                            │
-│     :5002 → Flask HTTP (MJPEG stream + monitoring page)                │
-│     :5003 → WebSocket (real-time trigger events + AI notes)            │
+│   Port (web mode only):                                                │
+│     :8080 → web page (MJPEG video, notes, AI notes, stats)             │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -141,8 +140,8 @@ When a tracked jellyfish moves from one cell to another, the corresponding note 
 - AI Accompaniment visualization bar at the bottom of the display
 - Fullscreen, standalone — no laptop needed
 
-### Server Mode (`run_cli.py`)
-- Headless: annotates frames with OpenCV, JPEG-encodes, streams as MJPEG
-- Flask serves a monitoring dashboard at `:5002`
-- WebSocket at `:5003` pushes real-time trigger events and AI note events
+### Web Mode (`run_web.py`)
+- Headless: annotates frames with OpenCV and hands them to the shared web server (`app_utils/web.py`), which JPEG-encodes and streams them as MJPEG
+- The page at `:8080` also lists the notes played and the AI accompaniment notes, and shows the jellyfish count and FPS
+- Listens only on the board's `localhost` (reached with `adb forward`) unless `--host` is given
 - The browser is a **passive monitor** — all computation is on-device

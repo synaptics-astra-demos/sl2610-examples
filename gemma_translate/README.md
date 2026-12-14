@@ -45,12 +45,10 @@ Additionally, code is used from `../app_utils/`.
 Clone the repository including submodules, run setup scripts, and install base Python dependencies according to the [Top Level Readme Installation Section](../README.md#installation)
 
 
-### Install example-specific dependencies
+### Change to the example directory
 
 ```bash
 cd gemma_translate
-
-pip install -r requirements.txt
 ```
 
 Install the PortAudio system libraries for microphone input:
@@ -59,7 +57,9 @@ Install the PortAudio system libraries for microphone input:
 ../setup/install_portaudio.sh
 ```
 
-### Download Models
+### Download models and install dependencies
+
+`setup_demo.py` first installs this example's own `requirements.txt`, then downloads the model files.
 
 Download the Moonshine and Gemma3 model files from HuggingFace:
 
@@ -110,23 +110,27 @@ If you do not have a microphone, run in text mode:
 python run_cli.py --text
 ```
 
+### Run it in a web browser
+
+Translate from a browser on a computer connected over USB, with no display on the board:
+
+```bash
+python3 run_web.py
+```
+
+Pick the target language, type a phrase and press **Translate**; the translation appears as the model writes it. Add `--voice` to also translate what the board's microphone hears (`--audio-device` selects the microphone). It takes the same model options as `run_cli.py`, plus `--host` and `--port`.
+
+On your computer, forward the port and open the page in a browser:
+
+```bash
+adb forward tcp:8080 tcp:8080
+```
+
+Then go to `http://localhost:8080`. The server listens only on the board's `localhost`, which is what `adb forward` connects to, so the page isn't reachable from the network. To also reach it at the board's own IP address, run it with `--host`; it finds the address and prints it. `--host <address>` listens on a specific address instead. There is no password, so anyone who can reach that address can use the translator.
+
 ### Display mode
 
-Set the following environment variables for using the display:
-
-```bash
-export XDG_RUNTIME_DIR=/var/run/user/0
-export WAYLAND_DISPLAY=wayland-1
-export QT_QPA_PLATFORM=wayland
-export WESTON_DISABLE_GBM_MODIFIERS=true
-```
-
-For portrait mode on 800x480 display:
-```bash
-export ORIENTATION=portrait
-export DISPLAY_HEIGHT=800
-export DISPLAY_WIDTH=480
-```
+The apps detect the screen orientation. To use a portrait screen, run `./setup/portrait_setup.sh` (see [Device Configuration](../README.md#device-configuration)).
 
 Start the GUI version of the app:
 

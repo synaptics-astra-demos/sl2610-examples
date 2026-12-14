@@ -47,14 +47,14 @@ See [docs/model-conversion.md](docs/model-conversion.md) for how to convert your
 
 Clone the repository including submodules, run setup scripts, and install base Python dependencies according to the [Top Level Readme Installation Section](../README.md#installation)
 
-### Install example-specific dependencies
+### Change to the example directory
 
 ```bash
 cd jellectronica
-
-pip install -r requirements.txt
 ```
-### Download Models
+### Download models and install dependencies
+
+`setup_demo.py` first installs this example's own `requirements.txt`, then downloads the model files.
 
 Download the files from HuggingFace:
 
@@ -68,40 +68,35 @@ python setup_demo.py
 
 ### 3. Choose Your Display Mode
 
-- Headless - stream to browser 
+- Web browser - view it from a computer connected over USB, with no display on the board.
 - Display - If you have a DSI display connected, use that.
 
 
 ### 4. Start the App
 
-#### For headless mode
+#### Run it in a web browser
 
 Start the app: 
 
  ```bash
- python3 run_cli.py
+ python3 run_web.py
  ```
 
-Open `http://<board-ip>:5002` in any browser on the same sub-network. 
+On your computer, forward the port and open the page in a browser:
+
+```bash
+adb forward tcp:8080 tcp:8080
+```
+
+Then go to `http://localhost:8080`. The server listens only on the board's `localhost`, which is what `adb forward` connects to, so the page isn't reachable from the network. To also reach it at the board's own IP address, run it with `--host`; it finds the address and prints it. `--host <address>` listens on a specific address instead. There is no password, so anyone who can reach that address can watch the video. One browser can view at a time.
+
+The page shows the annotated video, the notes played, the AI accompaniment notes, the jellyfish count and the frame rate.
 
 Audio plays on the board via USB speaker.
 
 #### For display mode
 
-Set the following environment variables for using the display. 
-
-```bash
-export XDG_RUNTIME_DIR=/var/run/user/0
-export WAYLAND_DISPLAY=wayland-1
-export WESTON_DISABLE_GBM_MODIFIERS=true
-```
-
-For portrait mode on 800x480 display:
-```bash
-export ORIENTATION=portrait
-export DISPLAY_HEIGHT=800
-export DISPLAY_WIDTH=480
-```
+The apps detect the screen orientation. To use a portrait screen, run `./setup/portrait_setup.sh` (see [Device Configuration](../README.md#device-configuration)).
 
 Start the app: 
 
@@ -168,21 +163,21 @@ See [docs/architecture.md](docs/architecture.md) for full technical details.
 
 ### Changing the Video Source
 
-By default `run_cli.py` plays the bundled local `samples/jellyfish.mp4` file — no network required. You can switch to the live YouTube feed with `--youtube`, or point at any other local file, IP camera, or stream with `--video`.
+By default `run_web.py` plays the bundled local `samples/jellyfish.mp4` file — no network required. You can switch to the live YouTube feed with `--youtube`, or point at any other local file, IP camera, or stream with `--video`.
 
 **Command line**
 ```bash
 # Live YouTube stream (Monterey Bay Aquarium jelly cam)
-python3 run_cli.py --youtube
+python3 run_web.py --youtube
 
 # A different YouTube livestream
-python3 run_cli.py --youtube https://www.youtube.com/watch?v=YOUR_VIDEO_ID
+python3 run_web.py --youtube https://www.youtube.com/watch?v=YOUR_VIDEO_ID
 
 # IP camera (e.g. Google Nest, RTSP, MJPEG)
-python3 run_cli.py --video rtsp://192.168.1.100:554/stream
+python3 run_web.py --video rtsp://192.168.1.100:554/stream
 
 # A different local video file
-python3 run_cli.py --video /path/to/your/video.mp4
+python3 run_web.py --video /path/to/your/video.mp4
 ```
 
 ## Usage Examples
@@ -192,25 +187,25 @@ python3 run_cli.py --video /path/to/your/video.mp4
 python3 run_gui.py
 python3 run_gui.py --video ../samples/jellyfish.mp4
 
-# Server mode (headless, MJPEG stream) — defaults to local jellyfish.mp4
-python3 run_cli.py
-python3 run_cli.py --video ../samples/jellyfish.mp4 --port 5002
+# Web browser mode — defaults to local jellyfish.mp4
+python3 run_web.py
+python3 run_web.py --video ../samples/jellyfish.mp4 --port 8080
 
 # Switch to the live YouTube feed
-python3 run_cli.py --youtube
-python3 run_cli.py --youtube https://www.youtube.com/watch?v=YOUR_VIDEO_ID
+python3 run_web.py --youtube
+python3 run_web.py --youtube https://www.youtube.com/watch?v=YOUR_VIDEO_ID
 
 # Custom video source
-python3 run_cli.py --video /path/to/your/video.mp4
+python3 run_web.py --video /path/to/your/video.mp4
 
 # Custom detection model
-python3 run_cli.py --model model/your_model.vmfb
+python3 run_web.py --model model/your_model.vmfb
 
 # Audio configuration
-python3 run_cli.py --audio-driver alsa --alsa-device hw:0,0
+python3 run_web.py --audio-driver alsa --alsa-device hw:0,0
 
 # Disable AI accompaniment
-python3 run_cli.py --no-ai
+python3 run_web.py --no-ai
 python3 run_gui.py --no-ai
 
 ```
@@ -241,7 +236,7 @@ The default model detects jellyfish, but you can swap in any YOLOv8 model to det
    adb push your_model.vmfb /home/root/sl2610-examples/jellectronica/models/
 
    # Run with the new model
-   python3 run_cli.py --model ../models/your_model.vmfb
+   python3 run_web.py --model ../models/your_model.vmfb
    ```
 
 The musical grid mapping works with any single-class detection model. Multi-class models will work too — all detected objects trigger notes regardless of class.
@@ -253,7 +248,7 @@ The musical grid mapping works with any single-class detection model. Multi-clas
 
 ```
 jellectronica
-├── run_cli.py                 # Headless server (MJPEG + WebSocket)
+├── run_web.py                 # Web browser version (MJPEG video + notes)
 ├── run_gui.py                    # Standalone DSI/HDMI display
 ├── detector.py               # YOLOv8 — Torq NPU
 ├── tracker.py                # Multi-object tracker with grid mapping
@@ -294,7 +289,7 @@ Jellyfish video content included in this project is provided courtesy of the Mon
 
 ## Credits
 
-- **Jellectronica Coralboard Native Edition**: [jellectronica-coral](https://github.com/raphdixon/jellectronica-coral) by Raphael Dixon
+- **Jellectronica Original Coralboard-Native Version**: [jellectronica-coral](https://github.com/raphdixon/jellectronica-coral) by Raphael Dixon
 - **Jellyfish Detection Model**: [seaphony-ml](https://github.com/patrickdmiller/seaphony-ml) by Patrick Miller
 - **Live Stream**: [Monterey Bay Aquarium](https://www.youtube.com/watch?v=7N9-FODmuBA) Moon Jelly Cam
 - **MelodyRNN Weights**: [Magenta](https://magenta.tensorflow.org/) basic_rnn checkpoint by Google Brain

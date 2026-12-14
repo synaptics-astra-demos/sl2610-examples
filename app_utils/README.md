@@ -59,3 +59,11 @@ functions (see `app_utils/yolo_od/download.py`). If you ever need to catch a
 import path the raising code used (bare `utils.download.DownloadError`, not
 the dotted one), or ask whether generic `Exception` handling is good enough
 first.
+
+## Web UI (`web.py`)
+
+The shared server behind every example's `run_web.py`. An app gives it a generator of `(BGR frame, stats)` for video, and
+can add text fields and a log (`WebState`), plus buttons, text boxes and drop-downs (`controls`) whose use calls
+`on_action(id, value)`. `serve()` listens only on `localhost` (reached with `adb forward`), port 8080 by default; `host="auto"` also listens on the board's own address. There is no
+password; one browser can view the video at a time. The video generator runs only while a browser is watching.
+Text-only apps (gemma_translate, function_calling) pass no video.

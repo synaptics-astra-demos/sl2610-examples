@@ -474,6 +474,25 @@ def make_process_fn(
     return process_fn
 
 
+def load_runners(args, runtime_flags):
+    """Load the detection, keypoint and embedding models; the last two are None if not configured."""
+    def load(model):
+        return VMFBInferenceRunner(
+            model,
+            device_uri=args.device,
+            function="main",
+            load_model_to_mem=True,
+            runtime_flags=runtime_flags,
+            device_outputs=args.device_io,
+        )
+
+    return (
+        load(args.model),
+        load(args.keypoint_model) if args.keypoint_model else None,
+        load(args.embedding_model) if args.embedding_model else None,
+    )
+
+
 def main(*, headless: bool = False) -> None:
     args = parse_args()
     if (args.image or args.enroll or args.remove or args.remove_all) and not headless:
@@ -493,34 +512,7 @@ def main(*, headless: bool = False) -> None:
     ok, message = configure_npu_userspace_frequency("max")
     logger.info("[NPU] %s", message)
 
-    runner = VMFBInferenceRunner(
-        args.model,
-        device_uri=args.device,
-        function="main",
-        load_model_to_mem=True,
-        runtime_flags=runtime_flags,
-        device_outputs=args.device_io,
-    )
-    keypoint_runner = None
-    if args.keypoint_model:
-        keypoint_runner = VMFBInferenceRunner(
-            args.keypoint_model,
-            device_uri=args.device,
-            function="main",
-            load_model_to_mem=True,
-            runtime_flags=runtime_flags,
-            device_outputs=args.device_io,
-        )
-    embedding_runner = None
-    if args.embedding_model:
-        embedding_runner = VMFBInferenceRunner(
-            args.embedding_model,
-            device_uri=args.device,
-            function="main",
-            load_model_to_mem=True,
-            runtime_flags=runtime_flags,
-            device_outputs=args.device_io,
-        )
+    runner, keypoint_runner, embedding_runner = load_runners(args, runtime_flags)
     face_database = FaceDatabase(args.face_database)
     batch_session = None
     qt_ui = None

@@ -16,7 +16,7 @@ a committed-prefix incremental decoder gives a live preview.
 
 This example is compatible with the following hardware:
 - Astra Machina SL2610 Dev Kit
-- Synaptics Coralboard
+- Synaptics Coralboard SL
 
 Machina Dev Kit
 - For setup instructions, see the [Setting up the hardware guide](https://synaptics-astra.github.io/doc/v/latest/quickstart/hw_setup.html)
@@ -45,11 +45,10 @@ Optionally connect a display and USB keyboard/mouse and open a terminal directly
 
 Clone the repository including submodules, run setup scripts, and install base Python dependencies according to the [Top Level Readme Installation Section](../README.md#installation)
 
-### Install example-specific dependencies
+### Change to the example directory
 
-```sh
+```bash
 cd speech_to_text_streaming
-pip install -r requirements.txt
 ```
 
 ### Install the PortAudio system libraries for microphone input:
@@ -59,7 +58,9 @@ pip install -r requirements.txt
 ```
 
 
-### Download Models
+### Download models and install dependencies
+
+`setup_demo.py` first installs this example's own `requirements.txt`, then downloads the model files.
 
 ```sh
 python setup_demo.py

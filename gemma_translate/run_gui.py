@@ -75,6 +75,7 @@ from gemma_translate.common_args import (
 from gemma_translate.translation import GemmaTranslationService, TranslationResult
 from app_utils.audio_devices import parse_audio_device
 from app_utils.log import configure_logging
+from app_utils.display import display_resolution, enable_wayland_display
 from app_utils.npu import cleanup_npu_after_inference, setup_npu_for_inference
 from app_utils.stats import InferenceStats
 
@@ -92,9 +93,7 @@ STATS_FONT_SIZE = 18
 DEFAULT_MAX_CHAT_BUBBLES = 16
 DEFAULT_PARTIAL_UPDATE_MS = 80
 
-_ORIENTATION = os.environ.get("ORIENTATION", "landscape")
-CHAT_WIDTH = int(os.environ.get("DISPLAY_WIDTH", 800 if _ORIENTATION == "landscape" else 480))
-CHAT_HEIGHT = int(os.environ.get("DISPLAY_HEIGHT", 480 if _ORIENTATION == "landscape" else 800))
+CHAT_WIDTH, CHAT_HEIGHT = display_resolution()
 
 _THIS_DIR = Path(__file__).resolve().parent
 NON_LATIN_LANGUAGE_FONTS: dict[str, tuple] = {
@@ -408,7 +407,7 @@ class ChatWindow(QWidget):
         root.addWidget(title)
 
         # Orientation-aware split: portrait=vertical, landscape=horizontal
-        if _ORIENTATION == "portrait":
+        if CHAT_HEIGHT > CHAT_WIDTH:
             content = QVBoxLayout()
         else:
             content = QHBoxLayout()
@@ -1071,11 +1070,7 @@ def build_speech_recognizer(
 
 
 def configure_qt_environment():
-    # Preserve a correct XDG_RUNTIME_DIR set by PAM/systemd; only fall back
-    # to the root-user path if nothing is set.
-    xdg = os.environ.get("XDG_RUNTIME_DIR", "/var/run/user/0")
-    os.environ["XDG_RUNTIME_DIR"] = xdg
-    os.environ["WESTON_DISABLE_GBM_MODIFIERS"] = "true"
+    enable_wayland_display(qt=True)
 
     # Prevent X11/Xwayland from being selected over the Wayland backend even
     # when DISPLAY is set in the environment (e.g. by Xwayland).
@@ -1087,20 +1082,13 @@ def configure_qt_environment():
     os.environ["QT_QPA_WAYLAND_DISABLE_WINDOWDECORATION"] = "1"
     os.environ["QT_WAYLAND_DISABLE_WINDOWDECORATION"] = "1"
 
-    wayland_display = os.environ.get("WAYLAND_DISPLAY", "")
-    if not wayland_display:
-        for candidate in ("wayland-1", "wayland-0"):
-            if os.path.exists(os.path.join(xdg, candidate)):
-                wayland_display = candidate
-                break
-
-    if not wayland_display:
+    xdg = os.environ["XDG_RUNTIME_DIR"]
+    wayland_display = os.environ["WAYLAND_DISPLAY"]
+    if not os.path.exists(os.path.join(xdg, wayland_display)):
         raise RuntimeError(
-            f"No Wayland socket found in {xdg} — is Weston running?"
+            f"No Wayland socket {wayland_display} in {xdg} — is Weston running?"
         )
 
-    os.environ["WAYLAND_DISPLAY"] = wayland_display
-    os.environ["QT_QPA_PLATFORM"] = "wayland"
     print(f"[Qt] WAYLAND_DISPLAY={wayland_display}", flush=True)
 
 

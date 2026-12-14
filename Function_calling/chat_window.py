@@ -33,6 +33,7 @@ from PyQt6.QtWidgets import (
 )
 
 import icons
+from app_utils.display import display_resolution
 from command_log import CommandLog, LogTurn, ToolStep
 from compact_codec import ToolCall
 from dispatcher import DispatchResult, Dispatcher
@@ -339,8 +340,9 @@ class ChatWindow(QMainWindow):
     ) -> None:
         super().__init__()
         self.setWindowTitle("FunctionGemma Physical AI Demo")
-        self.resize(480, 800)
-        self.setMaximumWidth(480)
+        display_w, display_h = display_resolution()
+        self.resize(display_w, display_h)
+        self.setMaximumWidth(display_w)
         self._screenshot_dir = Path(screenshot_dir)
 
         self.pump = MetricsPump(PsutilProvider(), interval_s=0.5)
@@ -431,13 +433,28 @@ class ChatWindow(QMainWindow):
         input_area.addLayout(input_row)
         input_area.addWidget(self.status)
 
-        root = QVBoxLayout()
+        # Portrait stacks everything; landscape puts status and metrics in a
+        # left column so the log keeps its height.
+        if display_h >= display_w:
+            root = QVBoxLayout()
+            chat = root
+            root.addWidget(self.status_bar)
+            root.addWidget(self.metrics)
+        else:
+            root = QHBoxLayout()
+            side = QVBoxLayout()
+            side.setSpacing(9)
+            side.addWidget(self.status_bar)
+            side.addWidget(self.metrics)
+            side.addStretch(1)
+            chat = QVBoxLayout()
+            chat.setSpacing(9)
+            root.addLayout(side, stretch=2)
+            root.addLayout(chat, stretch=3)
         root.setContentsMargins(12, 12, 12, 12)
         root.setSpacing(9)
-        root.addWidget(self.status_bar)
-        root.addWidget(self.metrics)
-        root.addWidget(self.log, stretch=1)
-        root.addLayout(input_area)
+        chat.addWidget(self.log, stretch=1)
+        chat.addLayout(input_area)
 
         container = QWidget()
         container.setLayout(root)
